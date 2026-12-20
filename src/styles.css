@@ -320,3 +320,5 @@ select.input { appearance: none; -webkit-appearance: none; background-image: url
 .splash { height: 100%; display: grid; place-items: center; color: var(--muted); }
 .addwide { flex: 1; min-height: 96px; border-radius: 14px; border: 1.5px dashed var(--dash); background: var(--card); color: var(--accent); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .link.danger-text { color: var(--danger); }
+.install { background: var(--card); border-radius: 18px; padding: 14px 16px; display: flex; gap: 12px; align-items: flex-start; border: 1.5px solid var(--accent-soft2); }
+.logo.mini { width: 40px; height: 40px; border-radius: 12px; flex: none; }
