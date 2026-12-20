@@ -5,6 +5,7 @@ import { COLORS } from '../lib/util.js';
 import { Avatar, Sheet, Confirm, Prompt, toast } from '../ui/common.jsx';
 import { Next } from '../ui/icons.jsx';
 import { canInstall, install } from '../lib/install.js';
+import { useDesktop, DeskHead } from '../ui/desk.jsx';
 
 export function Family({ onJoin }) {
   const s = useStore();
@@ -15,6 +16,7 @@ export function Family({ onJoin }) {
   const [conf, setConf] = useState(null);
   const [code, setCode] = useState(false);
   const [help, setHelp] = useState(false);
+  const desk = useDesktop();
   const color = (s.member && s.member.color) || me.color;
   const taken = s.members.filter((m) => m.id !== uid).map((m) => m.color);
 
@@ -27,9 +29,25 @@ export function Family({ onJoin }) {
     } catch (e) { /* partage annulé */ }
   };
 
+  const invite = s.member && s.family && (
+  <section class="card pad invite">
+    <h2 style="margin:0;font-size:17px;font-weight:800">Inviter quelqu’un</h2>
+    <p style="margin:0;font-size:14px" class="muted">Chacun crée son compte, puis entre ce code pour rejoindre la famille.</p>
+    <div class="coderow">
+      <span class="code">{s.family.code}</span>
+      <button type="button" class="btn small" style="padding:0 16px" onClick={share}>Partager</button>
+    </div>
+    {admin && <button type="button" class="link" style="align-self:flex-start;padding:2px 0" onClick={() => setCode(true)}>Changer le code</button>}
+  </section>
+  );
+
   return (
     <>
-      <h1 class="title">Famille</h1>
+      {desk
+        ? <DeskHead title="Famille" sub={s.member && s.family ? `${s.members.length} membre${s.members.length > 1 ? 's' : ''} · code ${s.family.code}` : 'Votre compte'} />
+        : <h1 class="title">Famille</h1>}
+      <div class="famgrid">
+      <div class="famcol">
       <section class="card" style="padding:16px;display:flex;align-items:center;gap:14px">
         <Avatar name={me.name} color={color} size="lg" />
         <div style="flex:1;min-width:0">
@@ -58,17 +76,7 @@ export function Family({ onJoin }) {
               ))}
             </div>
           </section>
-          {s.family && (
-            <section class="card pad">
-              <h2 style="margin:0;font-size:17px;font-weight:800">Inviter quelqu’un</h2>
-              <p style="margin:0;font-size:14px" class="muted">Chacun crée son compte, puis entre ce code pour rejoindre la famille.</p>
-              <div class="coderow">
-                <span class="code">{s.family.code}</span>
-                <button type="button" class="btn small" style="padding:0 16px" onClick={share}>Partager</button>
-              </div>
-              {admin && <button type="button" class="link" style="align-self:flex-start;padding:2px 0" onClick={() => setCode(true)}>Changer le code</button>}
-            </section>
-          )}
+          {!desk && invite}
         </>
       ) : (
         <section class="card pad">
@@ -78,6 +86,9 @@ export function Family({ onJoin }) {
         </section>
       )}
 
+      </div>
+      <div class="famcol">
+      {desk && invite}
       <section class="card">
         <div class="setting">
           <span>Ma couleur</span>
@@ -97,7 +108,7 @@ export function Family({ onJoin }) {
           </select>
         </label>
         <button type="button" class="setting" onClick={() => (canInstall() ? install() : setHelp(true))}>
-          <span>Installer sur l’écran d’accueil</span><Next style="color:var(--muted)" />
+          <span>{desk ? 'Installer l’app sur l’ordinateur' : 'Installer sur l’écran d’accueil'}</span><Next style="color:var(--muted)" />
         </button>
       </section>
       <div style="display:flex;gap:20px;flex-wrap:wrap">
@@ -110,6 +121,8 @@ export function Family({ onJoin }) {
         })}>Quitter la famille</button>}
       </div>
       <p class="note" style="margin:0">Familist · version {__APP_VERSION__}</p>
+      </div>
+      </div>
 
       {editMe && <EditMe me={me} color={color} taken={taken} onClose={() => setEditMe(false)} />}
       {conf && <Confirm text={conf.text} action={conf.action} onNo={() => setConf(null)} onYes={() => { conf.yes(); setConf(null); }} />}

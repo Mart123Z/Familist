@@ -12,6 +12,8 @@ import { Menus } from './screens/Menus.jsx';
 import { Tasks } from './screens/Tasks.jsx';
 import { Family } from './screens/Family.jsx';
 import { InstallBanner } from './ui/InstallBanner.jsx';
+import { useDesktop } from './ui/desk.jsx';
+import { DesktopMain } from './screens/Desktop.jsx';
 
 const TABS = [['courses', 'Courses'], ['menus', 'Menus'], ['tasks', 'Tâches'], ['family', 'Famille']];
 
@@ -65,7 +67,12 @@ export function App() {
       </>
     );
   }
-  return <Main onJoin={() => setLater(false)} />;
+  return <Shell onJoin={() => setLater(false)} />;
+}
+
+function Shell({ onJoin }) {
+  const desk = useDesktop();
+  return desk ? <DesktopMain onJoin={onJoin} /> : <Main onJoin={onJoin} />;
 }
 
 function Main({ onJoin }) {
