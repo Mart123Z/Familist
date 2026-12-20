@@ -31,8 +31,12 @@ export const Info = (p) => (
 export const Camera = (p) => (
   <I size={20} {...p}><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></I>
 );
-export const Logo = (p) => (
-  <I size={34} sw={2.2} {...p}><path d="M9 11l3 3 8-8" /><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11" /></I>
+// Logo Familist : un Z manuscrit coché, en un seul trait.
+export const Logo = ({ size = 46, ...p }) => (
+  <svg width={size} height={size} viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="9.5"
+    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" {...p}>
+    <path d="M18 25C30 21 43 21 55 23C46 35 35 47 25 58C22 62 24 65 29 65C36 65 41 66 46 70C50 73 53 77 56 80C62 66 70 50 84 34" />
+  </svg>
 );
 export const Up = (p) => <I d="M18 15l-6-6-6 6" sw={2.2} size={18} {...p} />;
 export const Down = (p) => <I d="M6 9l6 6 6-6" sw={2.2} size={18} {...p} />;
