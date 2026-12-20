@@ -89,10 +89,17 @@ try {
 
   step('Menus');
   await a.getByRole('navigation').getByRole('button', { name: 'Menus' }).click();
-  await a.locator('.day.today .meal').first().click();
+  await a.locator('.wkr.today .wkc').first().click();
   await a.getByLabel('Au menu').fill('Poulet rôti');
   await a.getByRole('button', { name: 'Enregistrer' }).click();
-  await a.locator('.day.today', { hasText: 'Poulet rôti' }).waitFor();
+  await a.locator('.wkr.today', { hasText: 'Poulet rôti' }).waitFor();
+  await a.locator('.wkr.today .wkc').nth(1).click();
+  await a.getByLabel('Au menu').fill('Soupe de potiron, tartines au fromage et salade verte');
+  await a.getByRole('button', { name: 'Enregistrer' }).click();
+  await a.locator('.wkr.today', { hasText: 'Soupe de potiron' }).waitFor();
+  // Toute la semaine tient sur l'écran du téléphone.
+  const box = await a.locator('.wkr').last().boundingBox();
+  assert.ok(box.y + box.height <= 844 - 70, 'dimanche visible sans défiler : ' + (box.y + box.height));
   await shot(a, '06-menus');
 
   step('Tâches : famille, perso partagée');

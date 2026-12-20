@@ -450,3 +450,21 @@ select.input { appearance: none; -webkit-appearance: none; background-image: url
 .donebar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 4px 4px; color: var(--muted); font-size: 14px; }
 .donebar span { flex: 1; }
 .donebar .link { padding: 6px 0; font-size: 14px; font-weight: 600; }
+
+/* ---------- Menus : la semaine entière sur un écran de téléphone ---------- */
+.wkm { background: var(--card); border-radius: 18px; padding: 4px 0; display: flex; flex-direction: column; }
+.wkh, .wkr { display: grid; grid-template-columns: 50px 1fr 1fr; align-items: stretch; }
+.wkh { padding: 6px 8px 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--muted); }
+.wkh span { padding: 0 8px; }
+.wkr { padding: 0 8px; border-top: 1px solid var(--line); min-height: 62px; }
+.wkr.today { background: var(--sel-row, rgba(61, 90, 254, 0.08)); }
+.wkd { display: flex; flex-direction: column; justify-content: center; align-items: center; line-height: 1.1; }
+.wkd b { font-size: 14px; }
+.wkd span { font-size: 18px; font-weight: 700; color: var(--muted); }
+.wkr.today .wkd b, .wkr.today .wkd span { color: var(--accent); }
+.wkc { border: 0; background: none; margin: 0; padding: 6px 8px; text-align: left; font-size: 14px; line-height: 1.25; color: var(--ink); display: flex; align-items: center; min-width: 0; }
+.wkc span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.wkc.none { justify-content: center; }
+.wkc + .wkc { border-left: 1px solid var(--line); }
+.wkc.none { color: var(--faint); font-size: 20px; }
+@media (max-height: 700px) { .wkr { min-height: 50px; } .wkc { font-size: 13px; } }
