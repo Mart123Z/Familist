@@ -5,6 +5,7 @@ import { getLists, canEdit } from '../lib/lists.js';
 import { timeAgo } from '../lib/util.js';
 import { Avatar, CheckBtn, PhotoInput, PhotoViewer, Confirm, toast } from '../ui/common.jsx';
 import { Back, Send, Trash } from '../ui/icons.jsx';
+import { useBackClose } from '../lib/back.js';
 
 const MAX_PHOTOS = 4;
 
@@ -31,6 +32,12 @@ export function TaskSheet({ task, onClose, embedded }) {
   // Si la tâche est supprimée par quelqu'un d'autre pendant qu'on la regarde.
   useEffect(() => { if (task.id && !live && s.myTasks && !s.pending) onClose(); }, [!!live]);
   const pending = useRef(null);
+  // Le titre passe à la ligne au lieu d'être coupé (téléphone surtout).
+  const titleRef = useRef();
+  useEffect(() => {
+    const el = titleRef.current;
+    if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+  }, [f.t]);
   useEffect(() => () => { if (embedded && pending.current) pending.current(); }, []);
   useEffect(() => {
     if (embedded) return undefined;
@@ -51,6 +58,7 @@ export function TaskSheet({ task, onClose, embedded }) {
     pending.current = null;
     onClose();
   };
+  useBackClose(() => close(), !embedded);
   // Sur ordinateur, la fiche est dans la colonne de droite : on enregistre en changeant de tâche.
   pending.current = editable && dirty && f.t.trim() ? save : null;
 
@@ -73,8 +81,9 @@ export function TaskSheet({ task, onClose, embedded }) {
           <span class="small muted" style="font-size:14px;font-weight:600;text-align:center">{heading}</span>
           {editable ? <button type="button" class="pill" onClick={() => { if (save()) { setDirty(false); pending.current = null; onClose(); } }}>Enregistrer</button> : <span style="width:44px" />}
         </div>
-        <input class="titlein" aria-label="Titre de la tâche" placeholder="Que faut-il faire ?" value={f.t} readOnly={!editable} maxLength={140}
-          autoFocus={!t0.id} onInput={(e) => set({ t: e.target.value })} />
+        <textarea class="titlein" rows={1} ref={titleRef} aria-label="Titre de la tâche" placeholder="Que faut-il faire ?" value={f.t} readOnly={!editable} maxLength={140}
+          autoFocus={!t0.id} enterKeyHint="done" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
+          onInput={(e) => set({ t: e.target.value.replace(/\s*\n\s*/g, ' ') })} />
         {!editable && <div class="info">Cette tâche appartient à {t0.ownerName || 'quelqu’un d’autre'}. Vous pouvez la commenter.</div>}
 
         {editable && owner && (
@@ -101,7 +110,7 @@ export function TaskSheet({ task, onClose, embedded }) {
           )}
           <div class="kv">
             <span>Échéance</span>
-            <span style="display:flex;gap:6px;align-items:center;justify-content:flex-end">
+            <span class="dueins">
               <input type="date" aria-label="Date d’échéance" value={f.due} disabled={!editable} onInput={(e) => set({ due: e.target.value, time: e.target.value ? f.time : '' })} />
               {f.due && <input type="time" aria-label="Heure" value={f.time} disabled={!editable} onInput={(e) => set({ time: e.target.value })} />}
             </span>
