@@ -1,0 +1,188 @@
+import { useState } from 'preact/hooks';
+import { useStore } from '../lib/store.js';
+import { changeQty, setItem, finishShopping } from '../lib/actions.js';
+import { plural } from '../lib/util.js';
+import { CheckBtn, SyncStatus, usePref, Confirm } from '../ui/common.jsx';
+import { Info, Search } from '../ui/icons.jsx';
+import { ProductSheet } from './ProductSheet.jsx';
+import { ShopsSheet } from './ShopsSheet.jsx';
+
+export const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** Produits rangés par magasin puis par rayon. */
+function byShop(shops, items) {
+  const known = new Set(shops.map((s) => s.id));
+  const list = [...shops];
+  if (items.some((i) => !known.has(i.s))) list.push({ id: '?', name: 'Autres', rays: [] });
+  return list.map((s) => {
+    const rays = s.rays || [];
+    const its = items.filter((i) => (s.id === '?' ? !known.has(i.s) : i.s === s.id));
+    const rank = (r) => (r ? (rays.indexOf(r) + 1 || rays.length + 1) : 0);
+    its.sort((a, b) => rank(a.r) - rank(b.r) || (a.ord || 0) - (b.ord || 0));
+    return { shop: s, items: its };
+  });
+}
+
+export function Courses({ fabRef }) {
+  const s = useStore();
+  const [sub, setSub] = usePref('courses-sub', 'list');
+  const [cartOpen, setCartOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const [edit, setEdit] = useState(null);
+  const [shops, setShops] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+
+  // Nouveau produit : dans le magasin qui en compte le plus (souvent le supermarché).
+  const mainShop = () => {
+    const n = (id) => s.items.filter((i) => i.s === id).length;
+    return [...s.shops].sort((a, b) => n(b.id) - n(a.id))[0];
+  };
+  fabRef.current = () => setEdit({ n: q.trim(), s: (mainShop() || {}).id || '', r: '', q: 1, note: '', photo: '' });
+
+  const sel = s.items.filter((i) => i.q > 0);
+  const todo = sel.filter((i) => !i.got && !i.miss);
+  const cart = sel.filter((i) => i.got);
+  const missed = sel.filter((i) => i.miss);
+  const groups = byShop(s.shops, todo).filter((g) => g.items.length);
+
+  const nq = norm(q.trim());
+  const found = nq ? s.items.filter((i) => norm(i.n).includes(nq)) : s.items;
+  const catalog = byShop(s.shops, found).filter((g) => g.items.length || (!nq && g.shop.id !== '?'));
+  const exact = nq && s.items.some((i) => norm(i.n) === nq);
+
+  return (
+    <>
+      <div class="head">
+        <div>
+          <h1 class="title">Courses</h1>
+          <div class="sub">{todo.length ? plural(todo.length, 'produit') + ' à prendre' : 'Rien à prendre'}</div>
+        </div>
+        <SyncStatus />
+      </div>
+      <div class="seg" role="group" aria-label="Affichage">
+        <button type="button" aria-pressed={sub === 'list' ? 'true' : 'false'} onClick={() => setSub('list')}>À acheter · {todo.length}</button>
+        <button type="button" aria-pressed={sub === 'cat' ? 'true' : 'false'} onClick={() => setSub('cat')}>Catalogue</button>
+      </div>
+
+      {sub === 'list' && (
+        <>
+          {groups.map((g) => (
+            <section class="section" key={g.shop.id}>
+              <h2 class="cap">{g.shop.name}</h2>
+              <div class="card">
+                {g.items.map((it) => (
+                  <div class="row" key={it.id}>
+                    <CheckBtn label={'Mettre ' + it.n + ' dans le panier'} onClick={() => setItem(it, { got: true })} />
+                    <button type="button" class="name" style="margin-left:-2px" onClick={() => setEdit(it)}>
+                      <span style="display:block">{it.n}</span>
+                      {it.carried && <span class="badge" style="margin-top:3px">Reporté</span>}
+                    </button>
+                    {(it.note || it.photo) && <Info role="img" aria-label="A une note" style="flex:none;color:var(--muted)" />}
+                    <span class="qty">×{it.q}</span>
+                    <button type="button" class="missbtn" onClick={() => setItem(it, { miss: true })}>Pas trouvé</button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+          {!todo.length && (
+            <div class="empty">{sel.length ? 'Tout est dans le panier.' : 'La liste est vide.'}<br />Ajoutez des produits depuis le Catalogue.</div>
+          )}
+          {missed.length > 0 && (
+            <section class="section">
+              <h2 class="cap warn">Pas trouvés · {missed.length}</h2>
+              <div class="miss">
+                {missed.map((it) => (
+                  <div class="row" key={it.id}>
+                    <span style="flex:1;font-weight:600">{it.n} <span class="muted" style="font-weight:500">×{it.q}</span></span>
+                    <button type="button" class="link" onClick={() => setItem(it, { miss: false, got: true })}>Je l’ai trouvé</button>
+                  </div>
+                ))}
+                <div class="foot">Ils resteront sur la prochaine liste de courses.</div>
+              </div>
+            </section>
+          )}
+          {sel.length > 0 && (
+            <>
+              {cart.length > 0 && (
+                <section class="section">
+                  <button type="button" class="capbtn" aria-expanded={cartOpen ? 'true' : 'false'} onClick={() => setCartOpen(!cartOpen)}>
+                    <span>Dans le panier · {cart.length}</span><span>{cartOpen ? 'Masquer' : 'Afficher'}</span>
+                  </button>
+                  {cartOpen && (
+                    <div class="card">
+                      {cart.map((it) => (
+                        <div class="row short" key={it.id}>
+                          <CheckBtn on label={'Retirer ' + it.n + ' du panier'} onClick={() => setItem(it, { got: false })} />
+                          <span class="struck">{it.n}</span>
+                          <span class="muted" style="font-size:14px">×{it.q}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+              <button type="button" class="btn dark" onClick={() => setConfirm(true)}>Terminer les courses</button>
+              <p class="hint">Vide la liste, sauf les produits pas trouvés.</p>
+            </>
+          )}
+        </>
+      )}
+
+      {sub === 'cat' && (
+        <>
+          <label class="search">
+            <Search style="color:var(--muted)" />
+            <input type="search" placeholder="Chercher ou ajouter un produit" aria-label="Chercher ou ajouter un produit" value={q} onInput={(e) => setQ(e.target.value)} />
+            {q && <button type="button" class="link" onClick={() => setQ('')}>Effacer</button>}
+          </label>
+          {nq && !exact && (
+            <button type="button" class="btn ghost" onClick={() => fabRef.current()}>Ajouter « {q.trim()} » au catalogue</button>
+          )}
+          {catalog.map((g) => {
+            const n = g.items.filter((i) => i.q > 0).length;
+            let last = null;
+            return (
+              <section class="section" key={g.shop.id}>
+                <div class="shophead">
+                  <h2>{g.shop.name}</h2>
+                  <span class="small muted">{n ? n + ' sur la liste' : ''}</span>
+                </div>
+                <div class="card">
+                  {!g.items.length && <div class="catrow muted small">Aucun produit</div>}
+                  {g.items.map((it) => {
+                    const head = it.r && it.r !== last;
+                    last = it.r;
+                    return [
+                      head && <div class="ray" key={'r' + it.id}>{it.r}</div>,
+                      <div class={'catrow' + (it.q > 0 ? ' on' : '')} key={it.id}>
+                        <button type="button" class="name" onClick={() => setEdit(it)}>{it.n}</button>
+                        {it.q > 0 ? (
+                          <div class="stepper">
+                            <button type="button" aria-label={'Moins de ' + it.n} onClick={() => changeQty(it, -1)}>−</button>
+                            <b>{it.q}</b>
+                            <button type="button" aria-label={'Plus de ' + it.n} onClick={() => changeQty(it, 1)}>+</button>
+                          </div>
+                        ) : (
+                          <button type="button" class="plus" aria-label={'Ajouter ' + it.n + ' à la liste'} onClick={() => changeQty(it, 1)}>+</button>
+                        )}
+                      </div>
+                    ];
+                  })}
+                </div>
+              </section>
+            );
+          })}
+          <button type="button" class="btn ghost" onClick={() => setShops(true)}>Gérer les magasins et rayons</button>
+        </>
+      )}
+
+      {edit && <ProductSheet item={edit} onClose={() => setEdit(null)} />}
+      {shops && <ShopsSheet onClose={() => setShops(false)} />}
+      {confirm && (
+        <Confirm text={`La liste de courses sera vidée pour toute la famille.${missed.length ? ` ${plural(missed.length, 'produit pas trouvé', 'produits pas trouvés')} ${missed.length > 1 ? 'restent' : 'reste'} pour la prochaine fois.` : ''}`}
+          action="Terminer les courses" onNo={() => setConfirm(false)} onYes={() => { setConfirm(false); setCartOpen(false); finishShopping(); }} />
+      )}
+    </>
+  );
+}

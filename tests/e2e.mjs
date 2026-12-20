@@ -1,0 +1,191 @@
+// Parcours complet dans un vrai navigateur, sur les émulateurs Firebase : npm run test:e2e
+// Deux personnes (Alice et Bob) utilisent l'application en même temps.
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const SHOTS = process.env.SHOTS || '';
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+
+const PORT = 5199;
+const URL = `http://localhost:${PORT}/`;
+const server = spawn('npx', ['vite', '--port', String(PORT), '--strictPort'], { env: { ...process.env, VITE_EMULATORS: '1' }, stdio: 'pipe' });
+await new Promise((ok, ko) => {
+  server.stdout.on('data', (d) => String(d).includes('Local') && ok());
+  server.on('exit', () => ko(new Error('Vite ne démarre pas')));
+});
+
+const browser = await chromium.launch();
+const errors = [];
+async function person() {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR' });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|ERR_|net::/.test(m.text()) && errors.push(m.text()));
+  await page.goto(URL);
+  return page;
+}
+const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` });
+const step = (t) => console.log('•', t);
+const stamp = Date.now();
+
+try {
+  // ---------- Alice crée son compte et la famille ----------
+  const a = await person();
+  step('Alice crée son compte');
+  await a.getByRole('button', { name: 'Créer un compte' }).click();
+  await shot(a, '01-compte');
+  await a.getByLabel('Prénom').fill('Alice');
+  await a.getByLabel('E-mail').fill(`alice${stamp}@exemple.fr`);
+  await a.getByLabel('Mot de passe').fill('motdepasse');
+  await a.getByRole('button', { name: 'Créer mon compte' }).click();
+  await a.getByText('Bienvenue, Alice').waitFor();
+  await shot(a, '02-rejoindre');
+
+  step('Alice crée l’espace famille (catalogue de 232 produits)');
+  await a.getByRole('button', { name: 'Créer un espace famille' }).click();
+  const code = `test-famille-${stamp}`;
+  await a.getByLabel('Code de votre nouvelle famille').fill(code);
+  await a.getByRole('button', { name: 'Créer l’espace famille' }).click();
+  await a.getByRole('heading', { name: 'Courses' }).waitFor({ timeout: 30000 });
+  await a.getByText('La liste est vide.').waitFor();
+
+  step('Catalogue : ajouter des produits');
+  await a.getByRole('button', { name: 'Catalogue' }).click();
+  await a.getByRole('heading', { name: 'Boucher' }).waitFor();
+  const n = await a.locator('.catrow').count();
+  assert.equal(n, 232, 'le catalogue contient 232 produits');
+  await a.getByRole('button', { name: 'Ajouter Steak haché à la liste' }).click();
+  await a.getByRole('button', { name: 'Plus de Steak haché' }).click();
+  await a.getByRole('button', { name: 'Ajouter Bananes à la liste' }).click();
+  await a.getByRole('button', { name: 'Ajouter Piles 9V à la liste' }).click();
+  await a.getByRole('button', { name: 'Ajouter Beurre bio Super U à la liste' }).click();
+  await a.getByLabel('Chercher ou ajouter un produit').fill('bana');
+  assert.equal(await a.locator('.catrow').count(), 1, 'la recherche filtre');
+  await a.getByLabel('Chercher ou ajouter un produit').fill('Galette des rois');
+  await a.getByRole('button', { name: 'Ajouter « Galette des rois » au catalogue' }).click();
+  await a.getByRole('dialog', { name: 'Produit' }).waitFor();
+  await shot(a, '05-fiche-produit');
+  await a.getByLabel('Note pour celui qui fait les courses').fill('Avec la fève');
+  await a.getByRole('button', { name: 'Enregistrer' }).click();
+  await a.getByLabel('Chercher ou ajouter un produit').fill('');
+  await shot(a, '04-catalogue');
+
+  step('À acheter : panier, Pas trouvé, Terminer les courses');
+  await a.getByRole('button', { name: /À acheter/ }).click();
+  await a.getByText('5 produits à prendre').waitFor();
+  await a.getByRole('button', { name: 'Mettre Steak haché dans le panier' }).click();
+  await a.locator('.row', { hasText: 'Piles 9V' }).getByRole('button', { name: 'Pas trouvé' }).click();
+  await a.getByText('Pas trouvés · 1').waitFor();
+  await a.getByRole('button', { name: /Dans le panier/ }).click();
+  await shot(a, '03-courses');
+  await a.getByRole('button', { name: 'Terminer les courses' }).click();
+  await a.getByRole('dialog').getByRole('button', { name: 'Terminer les courses' }).click();
+  await a.getByText('1 produit à prendre').waitFor();
+  await a.getByText('Reporté').waitFor();
+
+  step('Menus');
+  await a.getByRole('navigation').getByRole('button', { name: 'Menus' }).click();
+  await a.locator('.day.today .meal').first().click();
+  await a.getByLabel('Au menu').fill('Poulet rôti');
+  await a.getByRole('button', { name: 'Enregistrer' }).click();
+  await a.locator('.day.today', { hasText: 'Poulet rôti' }).waitFor();
+  await shot(a, '06-menus');
+
+  step('Tâches : famille, perso partagée');
+  await a.getByRole('navigation').getByRole('button', { name: 'Tâches' }).click();
+  await a.getByRole('heading', { name: 'Tâches de la famille' }).waitFor();
+  await a.getByRole('button', { name: 'Ajouter : Tâche' }).click();
+  await a.getByLabel('Titre de la tâche').fill('Appeler le plombier');
+  await a.getByLabel('Catégorie').fill('Maison');
+  await a.getByRole('button', { name: 'Enregistrer' }).click();
+  await a.getByText('Appeler le plombier').waitFor();
+  await a.getByRole('button', { name: /^Perso \d/ }).click();
+  await a.getByRole('heading', { name: 'Mes tâches perso' }).waitFor();
+  await a.getByRole('button', { name: 'Ajouter : Tâche' }).click();
+  await a.getByLabel('Titre de la tâche').fill('Rendez-vous chez le dentiste');
+  await a.getByRole('switch', { name: 'Partager avec la famille' }).click();
+  await a.getByRole('button', { name: '+ Ajouter une étape' }).click();
+  await a.getByLabel('Étape 1').fill('Retrouver la carte vitale');
+  await shot(a, '08-fiche-tache');
+  await a.getByRole('button', { name: 'Enregistrer' }).click();
+  await a.getByText('Partagée avec la famille').waitFor();
+  await a.getByRole('button', { name: 'Ajouter : Tâche' }).click();
+  await a.getByLabel('Titre de la tâche').fill('Secret perso');
+  await a.getByRole('button', { name: 'Enregistrer' }).click();
+  await a.getByText('Secret perso').waitFor();
+  await shot(a, '07-taches');
+
+  step('Renommer la liste Pro');
+  await a.getByRole('button', { name: /^Pro \d/ }).click();
+  await a.getByRole('button', { name: 'Modifier la liste' }).click();
+  await a.getByLabel('Nom de la liste').fill('Boulot');
+  await a.getByRole('button', { name: 'Enregistrer' }).click();
+  await a.getByRole('heading', { name: 'Mes tâches boulot' }).waitFor();
+
+  // ---------- Bob rejoint avec le code ----------
+  const b = await person();
+  step('Bob crée son compte et rejoint avec le code');
+  await b.getByRole('button', { name: 'Créer un compte' }).click();
+  await b.getByLabel('Prénom').fill('Bob');
+  await b.getByLabel('E-mail').fill(`bob${stamp}@exemple.fr`);
+  await b.getByLabel('Mot de passe').fill('motdepasse');
+  await b.getByRole('button', { name: 'Créer mon compte' }).click();
+  await b.getByLabel('Code de la famille').fill('  ' + code.toUpperCase() + ' ');
+  await b.getByRole('button', { name: 'Rejoindre ma famille' }).click();
+  await b.getByRole('heading', { name: 'Courses' }).waitFor({ timeout: 20000 });
+  await b.getByText('Galette des rois').waitFor().catch(() => {});
+  await b.getByText('1 produit à prendre').waitFor();
+
+  step('Bob voit la tâche partagée mais pas la tâche privée, et commente');
+  await b.getByRole('navigation').getByRole('button', { name: 'Tâches' }).click();
+  await b.getByText('Rendez-vous chez le dentiste').waitFor();
+  await b.getByText('Partagée par Alice').waitFor();
+  assert.equal(await b.getByText('Secret perso').count(), 0, 'Bob ne voit pas la tâche privée');
+  await b.getByText('Rendez-vous chez le dentiste').click();
+  await b.getByText('Cette tâche appartient à Alice').waitFor();
+  await b.getByLabel('Écrire un commentaire').fill('Tu peux me déposer après ?');
+  await b.getByRole('button', { name: 'Envoyer' }).click();
+  await b.getByText('Tu peux me déposer après ?').waitFor();
+  await b.getByRole('button', { name: 'Retour' }).click();
+
+  step('Bob coche la tâche de la famille, Alice le voit');
+  await b.getByRole('button', { name: 'Marquer « Appeler le plombier » comme faite' }).click();
+  await a.getByRole('button', { name: /^Famille \d/ }).click();
+  await a.getByText('Terminées · 1').waitFor();
+  await a.getByText('1 commentaire').waitFor();
+
+  step('Onglet Famille');
+  await a.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
+  await a.getByText('Membres · 2').waitFor();
+  await a.getByText(code).waitFor();
+  await shot(a, '09-famille');
+
+  step('Thème sombre');
+  await a.getByLabel('Thème').selectOption('dark');
+  await a.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  await a.getByRole('navigation').getByRole('button', { name: 'Courses' }).click();
+  await shot(a, '10-sombre');
+  await a.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
+  await a.getByLabel('Thème').selectOption('auto');
+
+  step('Alice retire Bob, qui revient à l’écran du code');
+  await a.locator('.row', { hasText: 'Bob' }).getByRole('button', { name: 'Retirer' }).click();
+  await a.getByRole('dialog').getByRole('button', { name: 'Retirer' }).click();
+  await a.getByText('Membres · 1').waitFor();
+  await b.getByText('Vous ne faites plus partie de cette famille').waitFor({ timeout: 15000 });
+
+  assert.deepEqual(errors, [], 'aucune erreur dans la console');
+  console.log('\nParcours complet réussi.');
+} catch (e) {
+  console.error('\nÉchec :', e.message);
+  if (errors.length) console.error('Erreurs de la page :', errors);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+  server.kill();
+  process.exit(process.exitCode || 0);
+}
