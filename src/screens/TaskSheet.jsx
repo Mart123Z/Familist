@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStore, allTasks } from '../lib/store.js';
 import { saveTask, deleteTask, addComment, toggleSub } from '../lib/actions.js';
 import { getLists, canEdit } from '../lib/lists.js';
@@ -9,7 +9,7 @@ import { Back, Send, Trash } from '../ui/icons.jsx';
 const MAX_PHOTOS = 4;
 
 /** Fiche d'une tâche, en plein écran. */
-export function TaskSheet({ task, onClose }) {
+export function TaskSheet({ task, onClose, embedded }) {
   const s = useStore();
   const uid = s.user.uid;
   const live = task.id ? allTasks(s).find((t) => t.id === task.id) : null;
@@ -30,7 +30,10 @@ export function TaskSheet({ task, onClose }) {
 
   // Si la tâche est supprimée par quelqu'un d'autre pendant qu'on la regarde.
   useEffect(() => { if (task.id && !live && s.myTasks && !s.pending) onClose(); }, [!!live]);
+  const pending = useRef(null);
+  useEffect(() => () => { if (embedded && pending.current) pending.current(); }, []);
   useEffect(() => {
+    if (embedded) return undefined;
     const k = (e) => e.key === 'Escape' && close();
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);
@@ -45,8 +48,11 @@ export function TaskSheet({ task, onClose }) {
   };
   const close = () => {
     if (editable && dirty && f.t.trim()) save();
+    pending.current = null;
     onClose();
   };
+  // Sur ordinateur, la fiche est dans la colonne de droite : on enregistre en changeant de tâche.
+  pending.current = editable && dirty && f.t.trim() ? save : null;
 
   const heading = !t0.id ? 'Nouvelle tâche'
     : t0.fam ? 'Tâche de la famille'
@@ -58,12 +64,14 @@ export function TaskSheet({ task, onClose }) {
   const comments = (live && live.comments) || [];
 
   return (
-    <div class="page" role="dialog" aria-modal="true" aria-label={heading}>
+    <div class={embedded ? 'embedded' : 'page'} role={embedded ? 'region' : 'dialog'} aria-modal={embedded ? undefined : 'true'} aria-label={heading}>
       <div class="inner">
         <div class="topbar">
-          <button type="button" class="back" aria-label="Retour" onClick={close}><Back /></button>
+          {embedded
+            ? <button type="button" class="btn soft" style="border-radius:10px;padding:7px 12px;font-size:13px" onClick={close}>Fermer</button>
+            : <button type="button" class="back" aria-label="Retour" onClick={close}><Back /></button>}
           <span class="small muted" style="font-size:14px;font-weight:600;text-align:center">{heading}</span>
-          {editable ? <button type="button" class="pill" onClick={() => save() && onClose()}>Enregistrer</button> : <span style="width:44px" />}
+          {editable ? <button type="button" class="pill" onClick={() => { if (save()) { setDirty(false); pending.current = null; onClose(); } }}>Enregistrer</button> : <span style="width:44px" />}
         </div>
         <input class="titlein" aria-label="Titre de la tâche" placeholder="Que faut-il faire ?" value={f.t} readOnly={!editable} maxLength={140}
           autoFocus={!t0.id} onInput={(e) => set({ t: e.target.value })} />
@@ -175,7 +183,7 @@ export function TaskSheet({ task, onClose }) {
         <PhotoViewer src={f.photos[view]} onClose={() => setView(-1)}
           onRemove={editable ? () => set({ photos: f.photos.filter((_, k) => k !== view) }) : null} />
       )}
-      {del && <Confirm text={`Supprimer « ${t0.t} » ?`} onNo={() => setDel(false)} onYes={() => { deleteTask(t0); onClose(); }} />}
+      {del && <Confirm text={`Supprimer « ${t0.t} » ?`} onNo={() => setDel(false)} onYes={() => { pending.current = null; deleteTask(t0); onClose(); }} />}
     </div>
   );
 }

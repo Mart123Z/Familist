@@ -4,6 +4,7 @@ import { setMenu } from '../lib/actions.js';
 import { ymd, addDays, weekStart, dayName, shortDate } from '../lib/util.js';
 import { Sheet } from '../ui/common.jsx';
 import { Back, Next } from '../ui/icons.jsx';
+import { useDesktop, DeskHead } from '../ui/desk.jsx';
 
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const range = (a, b) => (a.getMonth() === b.getMonth()
@@ -23,6 +24,41 @@ export function Menus() {
     return { d, id, m: (s.menus[id] || {}).m || '', s: (s.menus[id] || {}).s || '' };
   });
   const label = { m: 'Midi', s: 'Soir' };
+  const desk = useDesktop();
+  const open = (x, k) => setEdit({ id: x.id, k, v: x[k], title: `${label[k]} · ${dayName(x.d)} ${shortDate(x.d)}` });
+  const weekNav = (
+    <div class={desk ? 'weeknav desk' : 'weeknav'}>
+      <button type="button" class="iconbtn" aria-label="Semaine précédente" onClick={() => setOffset(offset - 1)}><Back /></button>
+      <button type="button" style="border:0;background:none;font-weight:700;padding:8px" onClick={() => setOffset(0)} aria-label="Revenir à cette semaine">{range(start, addDays(start, 6))}</button>
+      <button type="button" class="iconbtn" aria-label="Semaine suivante" onClick={() => setOffset(offset + 1)}><Next /></button>
+    </div>
+  );
+
+  if (desk) {
+    return (
+      <>
+        <DeskHead title="Menus" sub="La semaine en un coup d’œil" />
+        {weekNav}
+        <div class="weekgrid" role="grid" aria-label="Menus de la semaine">
+          <span />
+          {days.map((x) => (
+            <div key={x.id} class="wd"><b>{dayName(x.d)}</b><div class={x.id === t0 ? 'today' : ''}>{x.id === t0 ? 'Aujourd’hui' : shortDate(x.d)}</div></div>
+          ))}
+          {['m', 's'].map((k) => [
+            <span class="wl" key={'l' + k}>{label[k]}</span>,
+            ...days.map((x) => (
+              <button type="button" key={k + x.id} class={'wcell' + (x.id === t0 ? ' today' : '') + (x[k] ? '' : ' none')}
+                aria-label={`${label[k]} ${dayName(x.d)} ${shortDate(x.d)} : ${x[k] || 'vide'}`} onClick={() => open(x, k)}>
+                {x[k] || '+ Ajouter'}
+              </button>
+            ))
+          ])}
+        </div>
+        <p class="note" style="margin:0">Cliquez sur une case pour écrire le repas.</p>
+        {edit && <MenuSheet edit={edit} onClose={() => setEdit(null)} />}
+      </>
+    );
+  }
 
   return (
     <>

@@ -34,6 +34,15 @@ export function Join({ onLater, removed }) {
   };
 
   return (
+    <div class="authwrap">
+      <aside class="authintro" aria-hidden="true">
+        <div class="brand light"><span class="logo xs"><Logo size={22} /></span><span>Familist</span></div>
+        <div style="display:flex;flex-direction:column;gap:18px;max-width:460px">
+          <h2>Les courses, les menus et les tâches de toute la famille.</h2>
+          <p>Les mêmes listes sur le téléphone et sur l’ordinateur, synchronisées pour tout le monde.</p>
+        </div>
+        <p class="small">Application web : rien à télécharger depuis un store.</p>
+      </aside>
     <form class="welcome" style="padding-top:calc(72px + env(safe-area-inset-top));gap:22px" onSubmit={(e) => {
       e.preventDefault();
       if (mode === 'join') run('join', () => joinFamily({ code, color }));
@@ -86,5 +95,6 @@ export function Join({ onLater, removed }) {
         <button type="button" class="btn plain" style="font-size:14px" onClick={logOut}>Changer de compte</button>
       </div>
     </form>
+    </div>
   );
 }
