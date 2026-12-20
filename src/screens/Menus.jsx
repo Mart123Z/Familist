@@ -68,16 +68,21 @@ export function Menus() {
         <button type="button" style="border:0;background:none;font-weight:700;padding:8px" onClick={() => setOffset(0)} aria-label="Revenir à cette semaine">{range(start, addDays(start, 6))}</button>
         <button type="button" class="iconbtn" aria-label="Semaine suivante" onClick={() => setOffset(offset + 1)}><Next /></button>
       </div>
-      {days.map((x) => (
-        <section class={'day' + (x.id === t0 ? ' today' : '')} key={x.id}>
-          <div class="dn"><b>{dayName(x.d)}</b><span>{x.id === t0 ? 'Aujourd’hui' : shortDate(x.d)}</span></div>
-          {['m', 's'].map((k) => (
-            <button type="button" class="meal" key={k} onClick={() => setEdit({ id: x.id, k, v: x[k], title: `${label[k]} · ${dayName(x.d)} ${shortDate(x.d)}` })}>
-              <span>{label[k]}</span><span class={x[k] ? '' : 'none'}>{x[k] || 'Ajouter'}</span>
-            </button>
-          ))}
-        </section>
-      ))}
+      {/* Toute la semaine sur un seul écran de téléphone : une ligne par jour, midi et soir côte à côte. */}
+      <div class="wkm" role="grid" aria-label="Menus de la semaine">
+        <div class="wkh" role="row"><span /><span>Midi</span><span>Soir</span></div>
+        {days.map((x) => (
+          <div class={'wkr' + (x.id === t0 ? ' today' : '')} role="row" key={x.id}>
+            <div class="wkd"><b>{dayName(x.d).slice(0, 3)}</b><span>{x.d.getDate()}</span></div>
+            {['m', 's'].map((k) => (
+              <button type="button" class={'wkc' + (x[k] ? '' : ' none')} key={k} onClick={() => open(x, k)}
+                aria-label={`${label[k]} ${dayName(x.d)} ${shortDate(x.d)} : ${x[k] || 'vide'}`}>
+                <span>{x[k] || '+'}</span>
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
       {edit && <MenuSheet edit={edit} onClose={() => setEdit(null)} />}
     </>
   );
