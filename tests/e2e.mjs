@@ -98,24 +98,37 @@ try {
   step('Tâches : famille, perso partagée');
   await a.getByRole('navigation').getByRole('button', { name: 'Tâches' }).click();
   await a.getByRole('heading', { name: 'Tâches de la famille' }).waitFor();
+  step('Saisie rapide et catégories');
+  await a.getByRole('button', { name: '+ Nouvelle catégorie' }).click();
+  await a.getByLabel('Nom de la catégorie').fill('Maison');
+  await a.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+  await a.getByLabel('Ajouter à Maison').fill('Appeler le plombier');
+  await a.getByLabel('Ajouter à Maison').press('Enter');
+  await a.getByLabel('Ajouter à Maison').fill('Changer l’ampoule');
+  await a.getByLabel('Ajouter à Maison').press('Enter');
+  await a.locator('.section.rem', { hasText: 'Maison' }).getByText('Changer l’ampoule').waitFor();
   await a.getByRole('button', { name: 'Ajouter : Tâche' }).click();
-  await a.getByLabel('Titre de la tâche').fill('Appeler le plombier');
-  await a.getByLabel('Catégorie').fill('Maison');
-  await a.getByRole('button', { name: 'Enregistrer' }).click();
-  await a.getByText('Appeler le plombier').waitFor();
+  await a.keyboard.type('Sortir les poubelles');
+  await a.keyboard.press('Enter');
+  await a.getByText('Sortir les poubelles').waitFor();
+  await a.getByRole('button', { name: 'Marquer « Changer l’ampoule » comme faite' }).click();
+  // La tâche cochée reste visible dans sa catégorie.
+  await a.locator('.section.rem', { hasText: 'Maison' }).getByRole('button', { name: 'Remettre « Changer l’ampoule » à faire' }).waitFor();
+  await shot(a, '07b-rappels');
   await a.getByRole('button', { name: /^Perso \d/ }).click();
   await a.getByRole('heading', { name: 'Mes tâches perso' }).waitFor();
   await a.getByRole('button', { name: 'Ajouter : Tâche' }).click();
-  await a.getByLabel('Titre de la tâche').fill('Rendez-vous chez le dentiste');
+  await a.keyboard.type('Rendez-vous chez le dentiste');
+  await a.keyboard.press('Enter');
+  await a.getByText('Rendez-vous chez le dentiste').click();
   await a.getByRole('switch', { name: 'Partager avec la famille' }).click();
   await a.getByRole('button', { name: '+ Ajouter une étape' }).click();
   await a.getByLabel('Étape 1').fill('Retrouver la carte vitale');
   await shot(a, '08-fiche-tache');
   await a.getByRole('button', { name: 'Enregistrer' }).click();
   await a.getByText('Partagée avec la famille').waitFor();
-  await a.getByRole('button', { name: 'Ajouter : Tâche' }).click();
-  await a.getByLabel('Titre de la tâche').fill('Secret perso');
-  await a.getByRole('button', { name: 'Enregistrer' }).click();
+  await a.getByLabel('Nouvelle tâche').fill('Secret perso');
+  await a.getByLabel('Nouvelle tâche').press('Enter');
   await a.getByText('Secret perso').waitFor();
   await shot(a, '07-taches');
 
@@ -155,7 +168,8 @@ try {
   step('Bob coche la tâche de la famille, Alice le voit');
   await b.getByRole('button', { name: 'Marquer « Appeler le plombier » comme faite' }).click();
   await a.getByRole('button', { name: /^Famille \d/ }).click();
-  await a.getByText('Terminées · 1').waitFor();
+  await a.getByRole('button', { name: 'Remettre « Appeler le plombier » à faire' }).waitFor();
+  await a.getByText('2 terminées').waitFor();
   await a.getByText('1 commentaire').waitFor();
 
   step('Onglet Famille');

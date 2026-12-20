@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStore, allTasks } from '../lib/store.js';
-import { toggleTask, setArchived, addList, renameList, deleteList } from '../lib/actions.js';
+import { toggleTask, setArchived, addList, renameList, deleteList, saveTask } from '../lib/actions.js';
 import { getLists, listTitle, tasksOf, isDefaultList, canEdit } from '../lib/lists.js';
 import { dueInfo, plural } from '../lib/util.js';
 import { CheckBtn, Avatar, usePref, Prompt, Confirm, Sheet, toast } from '../ui/common.jsx';
@@ -12,8 +12,11 @@ export function Tasks({ fabRef, focus, onFocused }) {
   const s = useStore();
   const lists = getLists(s);
   const [lid, setLid] = usePref('tasks-list', 'fam');
-  const [sort, setSort] = usePref('tasks-sort', 'due');
-  const [doneOpen, setDoneOpen] = useState(false);
+  const [sort, setSort] = usePref('tasks-order', 'cat');
+  const [showDone, setShowDone] = usePref('tasks-showdone', true);
+  const [extraCats, setExtraCats] = useState([]);
+  const [newCat, setNewCat] = useState(false);
+  const quickRef = useRef(null);
   const [arch, setArch] = useState(false);
   const [open, setOpen] = useState(null);
   const [newList, setNewList] = useState(false);
@@ -38,12 +41,19 @@ export function Tasks({ fabRef, focus, onFocused }) {
   const perso = !list.family;
   const sortKey = perso && sort === 'who' ? 'due' : sort;
 
-  fabRef.current = () => setOpen({ list: list.id, t: '', cat: '', due: '', time: '', who: '', subs: [], note: '', photos: [], shared: false });
+  // « + » : saisie rapide, comme « Nouveau rappel » dans Rappels.
+  fabRef.current = () => {
+    // Focus immédiat : sur iPhone, le clavier ne s'ouvre que si le focus a lieu pendant le toucher.
+    const go = () => { const el = quickRef.current; if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } };
+    if (arch) { setArch(false); setTimeout(go, 0); } else go();
+  };
 
   const active = pool.filter((t) => !t.archived);
   const openT = active.filter((t) => !t.done);
-  const done = active.filter((t) => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+  const done = active.filter((t) => t.done);
   const archived = pool.filter((t) => t.archived);
+  // Comme dans Rappels : une tâche cochée reste à sa place, grisée, jusqu'à ce qu'on l'archive.
+  const shown = showDone ? active : openT;
 
   // Porteur affiché : la personne assignée (liste famille) ou l'auteur (tâche partagée).
   const holder = (t) => (t.fam ? t.who : t.owner);
@@ -54,7 +64,7 @@ export function Tasks({ fabRef, focus, onFocused }) {
     return { name: m ? m.name : t.owner === id ? t.ownerName : '?', color: m ? m.color : '#66666b' };
   };
   const key = (t) => {
-    if (sortKey === 'cat') return [t.cat || 'Sans catégorie', t.cat ? 0 : 1];
+    if (sortKey === 'cat') return t.cat ? [t.cat, 1] : ['', 0];
     if (sortKey === 'who') {
       const h = holderOf(t);
       return h ? [h.name, 0] : ['Sans porteur', 1];
@@ -63,13 +73,19 @@ export function Tasks({ fabRef, focus, onFocused }) {
     return [d[3], d[4]];
   };
   const G = {};
-  openT.forEach((t) => {
+  if (sortKey === 'cat') {
+    G[''] = { o: 0, a: [] };
+    extraCats.forEach((c) => { G[c] = { o: 1, a: [] }; });
+  }
+  shown.forEach((t) => {
     const [k, o] = key(t);
     (G[k] = G[k] || { o, a: [] }).a.push(t);
   });
+  const byOrder = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '').localeCompare(b.time || '') || (a.createdAt || 0) - (b.createdAt || 0);
   const groups = Object.keys(G).sort((a, b) => G[a].o - G[b].o || a.localeCompare(b, 'fr')).map((k) => ({
     name: k,
-    tasks: G[k].a.sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '').localeCompare(b.time || '') || (a.createdAt || 0) - (b.createdAt || 0))
+    tasks: G[k].a.sort(byOrder),
+    open: G[k].a.filter((t) => !t.done).length
   }));
 
   const toggle = (t) => {
@@ -91,13 +107,13 @@ export function Tasks({ fabRef, focus, onFocused }) {
     const nc = (t.comments || []).length;
     const b = badge(t);
     return (
-      <div class={'task' + (desk && open && open.id === t.id ? ' sel' : '')} key={t.id}>
-        <CheckBtn square label={'Marquer « ' + t.t + ' » comme faite'} onClick={() => toggle(t)} />
+      <div class={'task' + (t.done ? ' done' : '') + (desk && open && open.id === t.id ? ' sel' : '')} key={t.id}>
+        <CheckBtn on={t.done} label={t.done ? 'Remettre « ' + t.t + ' » à faire' : 'Marquer « ' + t.t + ' » comme faite'} onClick={() => toggle(t)} />
         <button type="button" class="body" onClick={() => setOpen(t)}>
           <div class="t">{t.t}</div>
           <div class="meta">
-            <span style={{ color: d[1], fontWeight: d[2] }}>{d[0]}</span>
-            {t.cat && <span>{t.cat}</span>}
+            {t.due && <span style={t.done ? null : { color: d[1], fontWeight: d[2] }}>{d[0]}</span>}
+            {t.cat && sortKey !== 'cat' && <span>{t.cat}</span>}
             {(t.subs || []).length > 0 && <span>{subsDone}/{t.subs.length} étapes</span>}
             {nc > 0 && <span>{plural(nc, 'commentaire')}</span>}
           </div>
@@ -129,10 +145,11 @@ export function Tasks({ fabRef, focus, onFocused }) {
   const privInfo = perso && (
     <div class="info"><Lock size={18} sw={2.2} /><span>Liste privée : vous seul la voyez.{s.member ? ' Une tâche marquée « Partagée » apparaît aussi dans Famille.' : ''}</span></div>
   );
-  const sortOpts = [['due', 'Date'], ['cat', 'Catégorie'], ['who', 'Personne']].filter(([k]) => !(perso && k === 'who'));
+  const sortOpts = [['cat', 'Catégorie'], ['due', 'Date'], ['who', 'Personne']].filter(([k]) => !(perso && k === 'who'));
   const countOf = (l) => tasksOf(l, tasks, s).filter((t) => !t.done && !t.archived).length;
-  const pickList = (id) => { setLid(id); setArch(false); if (desk) setOpen(null); };
+  const pickList = (id) => { setLid(id); setArch(false); setExtraCats([]); if (desk) setOpen(null); };
 
+  const quick = (cat, ref, ph) => <QuickAdd list={list} cat={cat} inputRef={ref} placeholder={ph} />;
   const tasksView = (
     <>
         {arch ? (
@@ -150,34 +167,43 @@ export function Tasks({ fabRef, focus, onFocused }) {
           </section>
         ) : (
           <>
-            {groups.map((g) => (
-              <section class="section" key={g.name}>
-                <h2 class={'cap' + (g.name === 'En retard' ? ' danger' : '')}>{g.name} · {g.tasks.length}</h2>
-                <div class="card">{g.tasks.map(row)}</div>
+            {!active.length && !extraCats.length && <div class="empty">Rien à faire ici. Touchez « Nouvelle tâche » pour en ajouter une.</div>}
+            {groups.filter((g) => g.name || sortKey === 'cat').map((g) => (
+              <section class="section rem" key={g.name || '-'}>
+                {g.name && (
+                  <h2 class={'remh' + (g.name === 'En retard' ? ' danger' : '')}>
+                    <span>{g.name}</span>{g.open > 0 && <span class="n">{g.open}</span>}
+                  </h2>
+                )}
+                <div class="card">
+                  {g.tasks.map(row)}
+                  {sortKey === 'cat' && quick(g.name, g.name ? null : quickRef, g.name ? 'Ajouter à ' + g.name : 'Nouvelle tâche')}
+                </div>
               </section>
             ))}
-            {!openT.length && <div class="empty">Rien à faire ici.</div>}
-            <section class="section">
-              <button type="button" class="capbtn" aria-expanded={doneOpen ? 'true' : 'false'} onClick={() => setDoneOpen(!doneOpen)}>
-                <span>Terminées · {done.length}</span><span>{doneOpen ? 'Masquer' : 'Afficher'}</span>
-              </button>
-              {doneOpen && (
-                <div class="card">
-                  {done.map((t) => (
-                    <div class="row short" key={t.id}>
-                      <CheckBtn on square label={'Remettre « ' + t.t + ' » à faire'} onClick={() => toggle(t)} />
-                      <button type="button" class="name struck" style="text-decoration:line-through;font-weight:400" onClick={() => setOpen(t)}>{t.t}</button>
-                    </div>
-                  ))}
-                  <div class="tools">
-                    <button type="button" class="btn soft" style="border-radius:10px;padding:8px 12px" disabled={!done.some((t) => canEdit(t, s))}
-                      onClick={() => setArchived(done.filter((t) => canEdit(t, s)), true)}>Archiver les terminées</button>
-                    <button type="button" class="link" style="padding:8px 12px;font-weight:600" onClick={() => setArch(true)}>Voir les archives</button>
-                  </div>
-                </div>
+            {sortKey === 'cat' ? (
+              <button type="button" class="link addcat" onClick={() => setNewCat(true)}>+ Nouvelle catégorie</button>
+            ) : (
+              <section class="section rem"><div class="card">{quick('', quickRef, 'Nouvelle tâche')}</div></section>
+            )}
+            <div class="donebar">
+              <span>{plural(done.length, 'terminée')}</span>
+              {done.length > 0 && <button type="button" class="link" onClick={() => setShowDone(!showDone)}>{showDone ? 'Masquer' : 'Afficher'}</button>}
+              {done.length > 0 && (
+                <button type="button" class="link" disabled={!done.some((t) => canEdit(t, s))}
+                  onClick={() => setArchived(done.filter((t) => canEdit(t, s)), true)}>Archiver</button>
               )}
-            </section>
+              <button type="button" class="link" onClick={() => setArch(true)}>Archives</button>
+            </div>
           </>
+        )}
+        {newCat && (
+          <Prompt title="Nouvelle catégorie" label="Nom de la catégorie" placeholder="Maison, Voiture, Écoles…" onCancel={() => setNewCat(false)}
+            onSave={(v) => {
+              setNewCat(false);
+              if (!groups.some((g) => g.name.toLowerCase() === v.toLowerCase())) setExtraCats([...extraCats, v]);
+              setTimeout(() => { const el = document.querySelector(`.qadd input[data-cat="${CSS.escape(v)}"]`); if (el) el.focus(); }, 50);
+            }} />
         )}
     </>
   );
@@ -233,7 +259,7 @@ export function Tasks({ fabRef, focus, onFocused }) {
       </div>
       <div class="sorts" role="group" aria-label="Trier par">
         <span>Trier par</span>
-        {[['due', 'Date'], ['cat', 'Catégorie'], ['who', 'Personne']].filter(([k]) => !(perso && k === 'who')).map(([k, l]) => (
+        {[['cat', 'Catégorie'], ['due', 'Date'], ['who', 'Personne']].filter(([k]) => !(perso && k === 'who')).map(([k, l]) => (
           <button type="button" key={k} aria-pressed={sortKey === k ? 'true' : 'false'} onClick={() => setSort(k)}>{l}</button>
         ))}
       </div>
@@ -243,6 +269,27 @@ export function Tasks({ fabRef, focus, onFocused }) {
       {open && <TaskSheet task={open} onClose={() => setOpen(null)} />}
       {dialogs}
     </>
+  );
+}
+
+/** Saisie rapide : on tape, Entrée, la tâche est créée et on peut enchaîner la suivante. */
+function QuickAdd({ list, cat, inputRef, placeholder }) {
+  const [v, setV] = useState('');
+  const skip = useRef(false);
+  const add = () => {
+    if (skip.current) { skip.current = false; return; }
+    const t = v.trim();
+    if (!t) return;
+    setV('');
+    saveTask({ t, cat: cat || '', due: '', time: '', who: '', subs: [], note: '', photos: [], shared: false }, list);
+  };
+  return (
+    <form class="qadd" onSubmit={(e) => { e.preventDefault(); add(); }}>
+      <span class="qplus" aria-hidden="true">+</span>
+      <input ref={inputRef} value={v} data-cat={cat || ''} maxLength={200} placeholder={placeholder} aria-label={placeholder} enterKeyHint="done"
+        onInput={(e) => setV(e.target.value)} onBlur={add}
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); skip.current = true; setV(''); e.target.blur(); } }} />
+    </form>
   );
 }
 
