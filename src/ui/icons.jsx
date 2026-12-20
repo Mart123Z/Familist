@@ -31,12 +31,9 @@ export const Info = (p) => (
 export const Camera = (p) => (
   <I size={20} {...p}><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></I>
 );
-// Logo Familist : un Z manuscrit coché, en un seul trait.
-export const Logo = ({ size = 46, ...p }) => (
-  <svg width={size} height={size} viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="9.5"
-    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" {...p}>
-    <path d="M18 25C30 21 43 21 55 23C46 35 35 47 25 58C22 62 24 65 29 65C36 65 41 66 46 70C50 73 53 77 56 80C62 66 70 50 84 34" />
-  </svg>
+// Logo Familist (v8) : carré arrondi et Z qui finit en coche, bleu sur fond noir, comme l'icône de l'app.
+export const Logo = () => (
+  <img src={import.meta.env.BASE_URL + 'icons/icon-192.png'} alt="" aria-hidden="true" width="192" height="192" class="logoimg" />
 );
 export const Up = (p) => <I d="M18 15l-6-6-6 6" sw={2.2} size={18} {...p} />;
 export const Down = (p) => <I d="M6 9l6 6 6-6" sw={2.2} size={18} {...p} />;
