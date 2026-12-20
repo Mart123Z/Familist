@@ -31,7 +31,7 @@ export const Info = (p) => (
 export const Camera = (p) => (
   <I size={20} {...p}><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></I>
 );
-// Logo Familist (v8) : carré arrondi et Z qui finit en coche, bleu sur fond noir, comme l'icône de l'app.
+// Logo Familist (v8) : carré arrondi et Z qui finit en coche, blanc sur fond bleu, comme l'icône de l'app.
 export const Logo = () => (
   <img src={import.meta.env.BASE_URL + 'icons/icon-192.png'} alt="" aria-hidden="true" width="192" height="192" class="logoimg" />
 );
