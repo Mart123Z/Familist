@@ -308,7 +308,7 @@ select.input { appearance: none; -webkit-appearance: none; background-image: url
 /* Écrans d'accueil (compte, famille) */
 .welcome { min-height: 100%; max-width: 520px; margin: 0 auto; padding: calc(64px + env(safe-area-inset-top)) 24px calc(28px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 20px; }
 .welcome > * { flex-shrink: 0; }
-.logo { width: 64px; height: 64px; border-radius: 20px; background: var(--accent); display: grid; place-items: center; color: #fff; }
+.logo { width: 64px; height: 64px; border-radius: 20px; background: #3d5afe; display: grid; place-items: center; color: #fff; }
 .welcome h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.5px; }
 .welcome .intro { margin: 6px 0 0; font-size: 16px; color: var(--muted); line-height: 1.45; }
 .or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 14px; }
