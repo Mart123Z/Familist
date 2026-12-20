@@ -1,0 +1,112 @@
+rules_version = '2';
+
+// Règles de sécurité de Familist.
+// - Chaque personne a son compte (users/{uid}) qu'elle seule peut lire et modifier.
+// - Une famille (families/{fid}) n'est visible que par ses membres.
+// - On rejoint une famille avec son code (codes/{code}).
+// - Une tâche est visible par son auteur, et par la famille si elle est dans une liste famille ou partagée.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function isMember(fid) {
+      return signedIn() && fid is string && exists(/databases/$(database)/documents/families/$(fid)/members/$(me()));
+    }
+    function family(fid) { return get(/databases/$(database)/documents/families/$(fid)).data; }
+    function isAdmin(fid) { return signedIn() && family(fid).admin == me(); }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function smallText(v, n) { return v is string && v.size() <= n; }
+
+    // ---------- Comptes ----------
+    match /users/{uid} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid
+        && smallText(request.resource.data.name, 60)
+        && (request.resource.data.get('familyId', null) == null
+            || (resource != null && request.resource.data.familyId == resource.data.get('familyId', null))
+            || isMember(request.resource.data.familyId));
+    }
+
+    // ---------- Codes pour rejoindre une famille ----------
+    match /codes/{code} {
+      // On peut vérifier un code précis, mais pas lister tous les codes.
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && code.size() >= 8 && code.size() <= 60
+        && request.resource.data.keys().hasOnly(['familyId'])
+        && isAdmin(request.resource.data.familyId);
+      allow delete: if signedIn() && isAdmin(resource.data.familyId);
+      allow update: if false;
+    }
+
+    // ---------- Familles ----------
+    match /families/{fid} {
+      allow read: if isMember(fid);
+      allow create: if signedIn() && request.resource.data.admin == me();
+      // Tout membre peut renommer les listes de la famille ; seul l'administrateur change le code
+      // ou passe la main.
+      allow update: if isMember(fid) && (
+        !changed().hasAny(['admin', 'code', 'createdAt'])
+        || (resource.data.admin == me()
+            && exists(/databases/$(database)/documents/families/$(fid)/members/$(request.resource.data.admin)))
+      );
+      allow delete: if false;
+
+      match /members/{uid} {
+        allow read: if isMember(fid);
+        // Se joindre : soi-même, avec le code actuel de la famille, ou en tant que créateur.
+        allow create: if signedIn() && me() == uid && (
+          (request.resource.data.role == 'admin' && family(fid).admin == me())
+          || (request.resource.data.role == 'member'
+              && request.resource.data.code is string
+              && get(/databases/$(database)/documents/codes/$(request.resource.data.code)).data.familyId == fid)
+        );
+        // Chacun modifie son prénom et sa couleur ; l'administrateur peut transmettre son rôle.
+        allow update: if signedIn() && (
+          (me() == uid && !changed().hasAny(['role', 'code', 'joinedAt']))
+          || (isAdmin(fid) && changed().hasOnly(['role']))
+        );
+        // On peut quitter la famille ; l'administrateur peut retirer quelqu'un.
+        allow delete: if signedIn() && (me() == uid || isAdmin(fid));
+      }
+
+      // Courses, magasins et menus : partagés entre tous les membres.
+      match /items/{id} {
+        allow read, write: if isMember(fid);
+      }
+      match /shops/{id} {
+        allow read, write: if isMember(fid);
+      }
+      match /menus/{date} {
+        allow read, write: if isMember(fid);
+      }
+    }
+
+    // ---------- Tâches ----------
+    match /tasks/{id} {
+      function visibleToFamily(d) { return d.vis == 'family' && isMember(d.familyId); }
+      function validTask(d) {
+        return smallText(d.t, 200) && d.owner is string
+          && (d.vis == 'private' || d.vis == 'family')
+          && (d.vis == 'family') == (d.fam == true || d.shared == true)
+          && (d.vis == 'private' || isMember(d.familyId));
+      }
+
+      allow read: if signedIn() && (resource.data.owner == me() || visibleToFamily(resource.data));
+      allow create: if signedIn() && request.resource.data.owner == me() && validTask(request.resource.data);
+      allow update: if signedIn() && validTask(request.resource.data)
+        && request.resource.data.owner == resource.data.owner && (
+          // L'auteur modifie tout.
+          resource.data.owner == me()
+          // Tâche d'une liste famille : chaque membre la modifie, sans la déplacer.
+          || (resource.data.fam == true && visibleToFamily(resource.data)
+              && !changed().hasAny(['owner', 'familyId', 'fam', 'shared', 'vis', 'list', 'createdAt']))
+          // Tâche perso ou pro partagée : les autres peuvent seulement commenter.
+          || (resource.data.fam != true && visibleToFamily(resource.data) && changed().hasOnly(['comments']))
+        );
+      allow delete: if signedIn() && (resource.data.owner == me()
+        || (resource.data.fam == true && visibleToFamily(resource.data)));
+    }
+  }
+}

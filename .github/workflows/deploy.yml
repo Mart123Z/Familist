@@ -1,0 +1,38 @@
+# Met en ligne Familist sur Firebase (site + règles de sécurité) à chaque modification de main.
+# Il faut d'abord ajouter le secret FIREBASE_SERVICE_ACCOUNT (voir docs/INSTALLATION.md, étape 5).
+name: Mise en ligne
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency: deploy
+jobs:
+  deployer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérifier la configuration
+        id: check
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then echo "Secret FIREBASE_SERVICE_ACCOUNT absent : mise en ligne ignorée (voir docs/INSTALLATION.md)."; echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if grep -q A_REMPLIR src/config.js; then echo "::error::src/config.js contient encore A_REMPLIR (voir docs/INSTALLATION.md, étape 2)."; exit 1; fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.ok == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.check.outputs.ok == 'true'
+        run: npm ci && npm run build
+      - name: Déployer sur Firebase
+        if: steps.check.outputs.ok == 'true'
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          echo "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          PROJECT=$(node -e "import('./src/config.js').then(m => console.log(m.firebaseConfig.projectId))")
+          npx firebase deploy --only hosting,firestore:rules --project "$PROJECT" --non-interactive
+          echo "Familist est en ligne : https://$PROJECT.firebaseapp.com"

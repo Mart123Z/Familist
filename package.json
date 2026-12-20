@@ -1,0 +1,28 @@
+{
+  "name": "familist",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Familist : courses, tâches et menus partagés en famille (PWA)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "emulators": "firebase emulators:start --only auth,firestore --project demo-familist",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-familist \"node --test tests/rules.test.js\"",
+    "test:e2e": "firebase emulators:exec --only auth,firestore --project demo-familist \"node tests/e2e.mjs\"",
+    "deploy": "npm run build && firebase deploy --only hosting,firestore:rules --project",
+    "dev:emu": "VITE_EMULATORS=1 vite"
+  },
+  "dependencies": {
+    "firebase": "^13.5.1",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@preact/preset-vite": "^2.10.6",
+    "firebase-tools": "^16.0.1",
+    "vite": "^8.4.4",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}
