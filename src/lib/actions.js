@@ -52,7 +52,9 @@ export const logOut = () => signOut(auth);
 export async function signInGoogle() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  // La redirection ne marche que si le site est sur le domaine de Firebase (pas sur GitHub Pages).
+  const sameDomain = /\.(firebaseapp\.com|web\.app)$/.test(location.hostname);
+  const standalone = sameDomain && (matchMedia('(display-mode: standalone)').matches || navigator.standalone);
   // Sur l'écran d'accueil (iPhone surtout), les fenêtres surgissantes sont bloquées : on redirige.
   if (standalone) return signInWithRedirect(auth, provider);
   try {

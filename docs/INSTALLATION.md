@@ -85,6 +85,22 @@ Vous pouvez ensuite supprimer le fichier `.json` de votre ordinateur.
 
 ---
 
+## Variante : site sur GitHub Pages
+
+Le dépôt publie aussi le site sur GitHub Pages à chaque modification de `main`
+(workflow « GitHub Pages », à activer dans **Settings › Pages › Source : GitHub Actions**).
+Adresse : `https://mart123z.github.io/Familist/`.
+
+Dans ce cas, il faut en plus :
+
+1. Faire les étapes 1 à 4 ci-dessus (projet Firebase et `src/config.js`).
+2. Dans **Authentication › Paramètres › Domaines autorisés**, ajouter `mart123z.github.io`.
+3. Publier les règles à la main : copier le contenu de [`firestore.rules`](../firestore.rules) dans
+   **Firestore Database › Règles**, puis **Publier** (à refaire si ce fichier change).
+
+La connexion par e-mail marche partout. La connexion Google peut échouer dans l’application installée sur iPhone :
+c’est la limite de GitHub Pages, que l’adresse en `firebaseapp.com` (étape 5) n’a pas.
+
 ## En cas de problème
 
 | Message | Que faire |
