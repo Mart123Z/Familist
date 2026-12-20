@@ -3,10 +3,10 @@
 // (Paramètres du projet › Vos applications › Config). Voir docs/INSTALLATION.md, étape 2.
 // Ces valeurs ne sont pas secrètes : ce sont les règles Firestore qui protègent les données.
 export const firebaseConfig = {
-  apiKey: 'A_REMPLIR',
-  authDomain: 'A_REMPLIR.firebaseapp.com',
-  projectId: 'A_REMPLIR',
-  storageBucket: 'A_REMPLIR.firebasestorage.app',
-  messagingSenderId: 'A_REMPLIR',
-  appId: 'A_REMPLIR'
+  apiKey: 'AIzaSyDz9-qtE76E8J4wbikhF_z8egzumAey-GQ',
+  authDomain: 'familist-739ba.firebaseapp.com',
+  projectId: 'familist-739ba',
+  storageBucket: 'familist-739ba.firebasestorage.app',
+  messagingSenderId: '397776362867',
+  appId: '1:397776362867:web:20bf7272cfce04a248f906'
 };
