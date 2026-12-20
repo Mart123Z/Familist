@@ -11,6 +11,7 @@ import { Courses } from './screens/Courses.jsx';
 import { Menus } from './screens/Menus.jsx';
 import { Tasks } from './screens/Tasks.jsx';
 import { Family } from './screens/Family.jsx';
+import { InstallBanner } from './ui/InstallBanner.jsx';
 
 const TABS = [['courses', 'Courses'], ['menus', 'Menus'], ['tasks', 'Tâches'], ['family', 'Famille']];
 
@@ -87,6 +88,7 @@ function Main({ onJoin }) {
     <div class="shell">
       <main class="scroll" ref={scroller}>
         {s.error && <div class="banner" role="alert">{s.error}</div>}
+        <InstallBanner />
         {tab === 'courses' && (hasFamily ? <Courses fabRef={fab} /> : <><h1 class="title">Courses</h1>{noFamily}</>)}
         {tab === 'menus' && (hasFamily ? <Menus /> : <><h1 class="title">Menus</h1>{noFamily}</>)}
         {tab === 'tasks' && <Tasks fabRef={fab} />}
