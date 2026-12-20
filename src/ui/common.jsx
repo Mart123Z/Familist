@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStore, setState } from '../lib/store.js';
 import { compressImage, initial } from '../lib/util.js';
-import { Check } from './icons.jsx';
+import { Check, Camera } from './icons.jsx';
+import { useBackClose } from '../lib/back.js';
 
 /** Feuille qui monte du bas de l'écran. */
 export function Sheet({ title, onCancel, onSave, saveLabel = 'Enregistrer', children, label }) {
   const ref = useRef();
+  useBackClose(onCancel);
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && onCancel();
     addEventListener('keydown', k);
@@ -56,26 +58,60 @@ export function Toast() {
   return s.toast ? <div class="toast" role="status">{s.toast}</div> : null;
 }
 
-/** Bouton « + » qui ouvre l'appareil photo ou la galerie. */
-export function PhotoInput({ onPhoto, children, class: cls = 'addphoto', label = 'Ajouter une photo' }) {
-  const [busy, setBusy] = useState(false);
+const touch = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+
+/** Champ de fichier caché : `camera` ouvre directement l'appareil photo. */
+function FileField({ camera, disabled, onFile }) {
   return (
-    <label class={cls} aria-label={label}>
-      <input type="file" accept="image/*" class="sr" disabled={busy} onChange={async (e) => {
+    <input type="file" accept="image/*" capture={camera ? 'environment' : undefined} class="sr" tabIndex={-1} disabled={disabled}
+      onChange={(e) => {
         const f = e.target.files && e.target.files[0];
         e.target.value = '';
-        if (!f) return;
-        setBusy(true);
-        try { onPhoto(await compressImage(f)); } catch (err) { toast(err.message); }
-        setBusy(false);
+        if (f) onFile(f);
       }} />
-      {busy ? '…' : children}
-    </label>
+  );
+}
+
+/**
+ * Bouton « + » pour ajouter une photo.
+ * Sur téléphone, il propose « Prendre une photo » ou « Choisir dans la galerie » :
+ * depuis Android 14, un simple champ « image » n'ouvre que la galerie, sans l'appareil photo.
+ */
+export function PhotoInput({ onPhoto, children, class: cls = 'addphoto', label = 'Ajouter une photo' }) {
+  const [busy, setBusy] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const take = async (f) => {
+    setMenu(false);
+    setBusy(true);
+    try { onPhoto(await compressImage(f)); } catch (err) { toast(err.message); }
+    setBusy(false);
+  };
+  if (!touch()) {
+    return (
+      <label class={cls} aria-label={label}>
+        <FileField disabled={busy} onFile={take} />
+        {busy ? '…' : children}
+      </label>
+    );
+  }
+  return (
+    <>
+      <button type="button" class={cls} aria-label={label} disabled={busy} onClick={() => setMenu(true)}>{busy ? '…' : children}</button>
+      {menu && (
+        <Sheet title="Photo" onCancel={() => setMenu(false)}>
+          <div class="stack">
+            <label class="btn photochoice"><FileField camera onFile={take} /><Camera />Prendre une photo</label>
+            <label class="btn ghost photochoice"><FileField onFile={take} />Choisir dans la galerie</label>
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }
 
 /** Affiche une photo en grand, avec un bouton pour la retirer. */
 export function PhotoViewer({ src, onClose, onRemove }) {
+  useBackClose(onClose);
   return (
     <div class="viewer" role="dialog" aria-modal="true" aria-label="Photo" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <img src={src} alt="" />
