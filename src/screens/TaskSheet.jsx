@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import { useStore, allTasks } from '../lib/store.js';
 import { saveTask, deleteTask, addComment, toggleSub } from '../lib/actions.js';
 import { getLists, canEdit } from '../lib/lists.js';
@@ -71,7 +72,7 @@ export function TaskSheet({ task, onClose, embedded }) {
   const visible = t0.id && (t0.vis === 'family');
   const comments = (live && live.comments) || [];
 
-  return (
+  const page = (
     <div class={embedded ? 'embedded' : 'page'} role={embedded ? 'region' : 'dialog'} aria-modal={embedded ? undefined : 'true'} aria-label={heading}>
       <div class="inner">
         <div class="topbar">
@@ -85,21 +86,6 @@ export function TaskSheet({ task, onClose, embedded }) {
           autoFocus={!t0.id} enterKeyHint="done" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
           onInput={(e) => set({ t: e.target.value.replace(/\s*\n\s*/g, ' ') })} />
         {!editable && <div class="info">Cette tâche appartient à {t0.ownerName || 'quelqu’un d’autre'}. Vous pouvez la commenter.</div>}
-
-        {editable && owner && (
-          <section class="section">
-            <span class="small muted" style="font-size:14px;font-weight:600">Liste</span>
-            {lists.length <= 3 ? (
-              <div class="seg" role="group" aria-label="Liste">
-                {lists.map((l) => <button type="button" key={l.id} style="padding:9px" aria-pressed={l.id === f.list ? 'true' : 'false'} onClick={() => set({ list: l.id })}>{l.name}</button>)}
-              </div>
-            ) : (
-              <select class="input" aria-label="Liste" value={f.list} onChange={(e) => set({ list: e.target.value })}>
-                {lists.map((l) => <option key={l.id} value={l.id}>{l.name}{l.family ? ' (famille)' : ' (privée)'}</option>)}
-              </select>
-            )}
-          </section>
-        )}
 
         <section class="card">
           {showShare && (
@@ -195,4 +181,6 @@ export function TaskSheet({ task, onClose, embedded }) {
       {del && <Confirm text={`Supprimer « ${t0.t} » ?`} onNo={() => setDel(false)} onYes={() => { pending.current = null; deleteTask(t0); onClose(); }} />}
     </div>
   );
+  // En plein écran, la fiche est rendue dans <body> pour passer au-dessus du bouton « + » et des onglets.
+  return embedded ? page : createPortal(page, document.body);
 }
