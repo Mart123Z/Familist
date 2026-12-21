@@ -1,8 +1,10 @@
 import { useState } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
 import { saveIdentity, updateMe, logOut, leaveFamily, removeMember, changeCode, randomCode } from '../lib/actions.js';
-import { COLORS } from '../lib/util.js';
-import { Avatar, Sheet, Confirm, Prompt, toast } from '../ui/common.jsx';
+import { COLORS, initial } from '../lib/util.js';
+import { Avatar, Sheet, Confirm, Prompt, toast, PhotoInput } from '../ui/common.jsx';
+
+const EMOJIS = ['😀', '😎', '🥳', '🤓', '😺', '🐶', '🐻', '🐼', '🦊', '🐯', '🦁', '🐸', '🐵', '🦄', '🐙', '🐝', '🌸', '🌻', '⭐', '🔥', '⚽', '🎸', '🚀', '🍕'];
 import { Next } from '../ui/icons.jsx';
 import { canInstall, install } from '../lib/install.js';
 import { useDesktop, DeskHead } from '../ui/desk.jsx';
@@ -49,7 +51,7 @@ export function Family({ onJoin }) {
       <div class="famgrid">
       <div class="famcol">
       <section class="card" style="padding:16px;display:flex;align-items:center;gap:14px">
-        <Avatar name={me.name} color={color} size="lg" />
+        <Avatar name={me.name} color={color} av={me.av} size="lg" />
         <div style="flex:1;min-width:0">
           <div style="font-weight:700;font-size:18px">{me.name}</div>
           <div class="muted" style="font-size:14px;overflow-wrap:anywhere">{s.user.email}{admin ? ' · administrateur' : ''}</div>
@@ -64,7 +66,7 @@ export function Family({ onJoin }) {
             <div class="card">
               {s.members.map((m) => (
                 <div class="row" key={m.id}>
-                  <Avatar name={m.name} color={m.color} size="md" />
+                  <Avatar name={m.name} color={m.color} av={m.av} size="md" />
                   <span style="flex:1;font-weight:600">{m.name}</span>
                   <span class="muted" style="font-size:14px">{m.id === uid ? 'Vous' : 'Compte actif'}{s.family && s.family.admin === m.id ? ' · admin' : ''}</span>
                   {admin && m.id !== uid && (
@@ -141,13 +143,50 @@ export function Family({ onJoin }) {
 function EditMe({ me, color, taken, onClose }) {
   const [name, setName] = useState(me.name);
   const [c, setC] = useState(color);
+  const [av, setAv] = useState(me.av || '');
+  const kind = av ? av.slice(0, 1) : 'l';
+  const [mode, setMode] = useState(kind);
   const save = () => {
     if (!name.trim()) return;
-    saveIdentity({ name, color: c });
+    saveIdentity({ name, color: c, av });
     onClose();
   };
   return (
     <Sheet title="Mon profil" onCancel={onClose} onSave={save}>
+      <div class="field">
+        <span class="lbl">Photo de profil</span>
+        <div class="avpick">
+          <Avatar name={name} color={c} av={av} size="xl" />
+          <div class="seg" role="group" aria-label="Type d’avatar" style="flex:1">
+            {[['l', 'Lettre'], ['e', 'Emoji'], ['p', 'Photo']].map(([k, l]) => (
+              <button type="button" key={k} aria-pressed={mode === k ? 'true' : 'false'} onClick={() => setMode(k)}>{l}</button>
+            ))}
+          </div>
+        </div>
+        {mode === 'l' && (
+          <input class="input" aria-label="Lettres de l’avatar" maxLength={2} placeholder={initial(name)} value={av.startsWith('l:') ? av.slice(2) : ''}
+            onInput={(e) => { const v = e.target.value.trim().toUpperCase(); setAv(v ? 'l:' + v : ''); }} />
+        )}
+        {mode === 'e' && (
+          <>
+            <div class="emojis" role="group" aria-label="Choisir un emoji">
+              {EMOJIS.map((x) => (
+                <button type="button" key={x} aria-label={x} aria-pressed={av === 'e:' + x ? 'true' : 'false'} onClick={() => setAv('e:' + x)}>{x}</button>
+              ))}
+            </div>
+            <input class="input" aria-label="Autre emoji" maxLength={8} placeholder="Ou tapez un emoji du clavier"
+              onInput={(e) => { const v = e.target.value.trim(); if (v) setAv('e:' + [...v].slice(0, 2).join('')); }} />
+          </>
+        )}
+        {mode === 'p' && (
+          <div class="stack" style="gap:8px">
+            <PhotoInput class="btn ghost" label="Choisir une photo de profil" onPhoto={(url) => setAv('p:' + url)} size={256}>
+              {av.startsWith('p:') ? 'Changer de photo' : 'Choisir une photo'}
+            </PhotoInput>
+            {av.startsWith('p:') && <button type="button" class="link danger-text" style="align-self:flex-start" onClick={() => setAv('')}>Retirer la photo</button>}
+          </div>
+        )}
+      </div>
       <div class="field">
         <label for="mn">Prénom</label>
         <input id="mn" class="input" value={name} maxLength={30} onInput={(e) => setName(e.target.value)} />

@@ -84,10 +84,11 @@ export async function createProfile(user, name) {
 export const updateMe = (patch) => updateDoc(doc(db, 'users', uid()), patch);
 
 /** Change le prénom ou la couleur, partout. */
-export async function saveIdentity({ name, color }) {
+export async function saveIdentity({ name, color, av }) {
   const patch = {};
   if (name) patch.name = name.trim();
   if (color) patch.color = color;
+  if (av !== undefined) patch.av = av;
   await updateMe(patch);
   if (fid() && getState().member) await updateDoc(fdoc('members', uid()), patch);
 }

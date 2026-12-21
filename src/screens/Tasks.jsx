@@ -61,7 +61,7 @@ export function Tasks({ fabRef, focus, onFocused }) {
     const id = holder(t);
     if (!id) return null;
     const m = people[id];
-    return { name: m ? m.name : t.owner === id ? t.ownerName : '?', color: m ? m.color : '#66666b' };
+    return { name: m ? m.name : t.owner === id ? t.ownerName : '?', color: m ? m.color : '#66666b', av: m && m.av };
   };
   const key = (t) => {
     if (sortKey === 'cat') return t.cat ? [t.cat, 1] : ['', 0];
@@ -119,7 +119,7 @@ export function Tasks({ fabRef, focus, onFocused }) {
           </div>
           {b && <span class="badge" style="margin-top:6px;padding:3px 8px">{b}</span>}
         </button>
-        {h && <Avatar name={h.name} color={h.color} />}
+        {h && <Avatar name={h.name} color={h.color} av={h.av} />}
       </div>
     );
   };
