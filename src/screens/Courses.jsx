@@ -207,8 +207,8 @@ export function Courses({ fabRef }) {
             <SyncStatus />
           </div>
           <div class="seg" role="group" aria-label="Affichage">
-            <button type="button" aria-pressed={sub === 'list' ? 'true' : 'false'} onClick={() => setSub('list')}>À acheter · {todo.length}</button>
             <button type="button" aria-pressed={sub === 'cat' ? 'true' : 'false'} onClick={() => setSub('cat')}>Catalogue</button>
+            <button type="button" aria-pressed={sub === 'list' ? 'true' : 'false'} onClick={() => setSub('list')}>À acheter · {todo.length}</button>
           </div>
           {sub === 'list' ? listView : catView}
         </>
