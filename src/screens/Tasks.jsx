@@ -313,10 +313,6 @@ export function Tasks({ fabRef, focus, onFocused }) {
 
   return (
     <div class="lcwrap" style={lc}>
-      <div>
-        <h1 class="title">{listTitle(list)}</h1>
-        <div class="sub">{subLine}</div>
-      </div>
       <div class="chips hscroll" role="group" aria-label="Listes">
         {lists.map((l) => (
           <button type="button" key={l.id} class="chip" aria-pressed={l.id === list.id ? 'true' : 'false'} onClick={() => pickList(l.id)}>
@@ -324,6 +320,10 @@ export function Tasks({ fabRef, focus, onFocused }) {
           </button>
         ))}
         <button type="button" class="chip add" onClick={() => setNewList(true)}>+ Liste</button>
+      </div>
+      <div>
+        <h1 class="title">{listTitle(list)}</h1>
+        <div class="sub">{subLine}</div>
       </div>
       <div class={'sorts' + (perso ? '' : ' three')} role="group" aria-label="Trier par">
         <span>Trier par</span>
