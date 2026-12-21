@@ -225,21 +225,24 @@ export const setMenu = (date, key, text) => quiet(setDoc(fdoc('menus', date), { 
 
 /* ---------- Listes de tâches ---------- */
 
-export async function addList(name, family) {
+export async function addList(name, family, color) {
   const l = { id: 'l' + Date.now().toString(36), name: name.trim() };
+  if (color) l.color = color;
   if (family) await updateDoc(doc(db, 'families', fid()), { lists: [...(getState().family.lists || DEFAULT_FAMILY_LISTS), l] });
   else await updateMe({ lists: [...(getState().profile.lists || DEFAULT_LISTS), l] });
   return l.id;
 }
-export async function renameList(list, name) {
+/** Modifie une liste (nom, couleur…). */
+export async function updateList(list, patch) {
   if (list.family) {
-    const lists = (getState().family.lists || DEFAULT_FAMILY_LISTS).map((l) => (l.id === list.id ? { ...l, name: name.trim() } : l));
+    const lists = (getState().family.lists || DEFAULT_FAMILY_LISTS).map((l) => (l.id === list.id ? { ...l, ...patch } : l));
     await updateDoc(doc(db, 'families', fid()), { lists });
   } else {
-    const lists = (getState().profile.lists || DEFAULT_LISTS).map((l) => (l.id === list.id ? { ...l, name: name.trim() } : l));
+    const lists = (getState().profile.lists || DEFAULT_LISTS).map((l) => (l.id === list.id ? { ...l, ...patch } : l));
     await updateMe({ lists });
   }
 }
+export const renameList = (list, name) => updateList(list, { name: name.trim() });
 export async function deleteList(list, tasks) {
   if (list.family) {
     await updateDoc(doc(db, 'families', fid()), { lists: getState().family.lists.filter((l) => l.id !== list.id) });

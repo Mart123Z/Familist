@@ -174,8 +174,11 @@ try {
   await a.getByRole('button', { name: /^Pro \d/ }).click();
   await a.getByRole('button', { name: 'Modifier la liste' }).click();
   await a.getByLabel('Nom de la liste').fill('Boulot');
+  await a.getByRole('radio', { name: 'Vert' }).click();
   await a.getByRole('button', { name: 'Enregistrer' }).click();
   await a.getByRole('heading', { name: 'Mes tâches boulot' }).waitFor();
+  await a.waitForFunction(() => getComputedStyle(document.querySelector('.lctitle')).color === 'rgb(52, 199, 89)');
+  await shot(a, '07c-couleur-liste');
 
   // ---------- Bob rejoint avec le code ----------
   const b = await person();

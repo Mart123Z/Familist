@@ -31,3 +31,11 @@ export function tasksOf(list, tasks, s) {
 
 /** Qui peut modifier la tâche : son auteur, ou n'importe quel membre pour une tâche d'une liste famille. */
 export const canEdit = (t, s) => !t.id || t.owner === s.user.uid || (t.fam && !!s.member && t.familyId === s.profile.familyId);
+
+/** Couleurs proposées pour les listes, comme dans Rappels. */
+export const LIST_COLORS = [
+  ['#2457FF', 'Bleu'], ['#FF3B30', 'Rouge'], ['#FF9500', 'Orange'], ['#F2B600', 'Jaune'], ['#34C759', 'Vert'],
+  ['#00A7A0', 'Turquoise'], ['#AF52DE', 'Violet'], ['#FF2D78', 'Rose'], ['#A2845E', 'Marron'], ['#8E8E93', 'Gris']
+];
+const DEFAULT_COLORS = { fam: '#2457FF', perso: '#FF9500', pro: '#AF52DE' };
+export const listColor = (l) => (l && (l.color || DEFAULT_COLORS[l.id])) || '#2457FF';
