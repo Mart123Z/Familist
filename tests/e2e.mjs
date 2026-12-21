@@ -290,6 +290,34 @@ try {
     await a.getByRole('dialog').getByRole('button', { name: 'Tout supprimer' }).click();
     await a.getByText('La corbeille est vide.').waitFor();
     await a.getByRole('button', { name: 'Fermer' }).click();
+
+    step('Tâches : renommer et supprimer une catégorie');
+    await a.getByRole('button', { name: '+ Nouvelle catégorie' }).click();
+    await a.getByLabel('Nom de la catégorie').fill('Garage');
+    await a.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+    await a.getByLabel('Ajouter à Garage').fill('Ranger les outils');
+    await a.getByLabel('Ajouter à Garage').press('Enter');
+    await a.locator('.section.rem', { hasText: 'Garage' }).getByText('Ranger les outils').waitFor();
+    await a.evaluate(() => document.activeElement && document.activeElement.blur());
+    await a.getByRole('button', { name: 'Modifier la catégorie Garage' }).click();
+    await shot(a, '07g-categorie');
+    await a.getByRole('dialog').getByRole('button', { name: 'Renommer' }).click();
+    await a.getByLabel('Nom de la catégorie').fill('Atelier');
+    await a.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+    await a.locator('.section.rem', { hasText: 'Atelier' }).getByText('Ranger les outils').waitFor();
+    // Vidée, la catégorie reste.
+    await a.getByRole('dialog').waitFor({ state: 'detached' });
+    await a.evaluate(() => document.activeElement && document.activeElement.blur());
+    await a.locator('.task', { hasText: 'Ranger les outils' }).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await swipe('Ranger les outils', 0.85);
+    await a.locator('.task', { hasText: 'Ranger les outils' }).waitFor({ state: 'detached' });
+    await a.waitForTimeout(500);
+    await a.locator('h2.remh', { hasText: 'Atelier' }).waitFor();
+    // On la supprime avec son bouton, après confirmation.
+    await a.getByRole('button', { name: 'Modifier la catégorie Atelier' }).click();
+    await a.getByRole('dialog').getByRole('button', { name: 'Supprimer la catégorie', exact: true }).click();
+    await a.getByRole('dialog').getByRole('button', { name: 'Supprimer', exact: true }).click();
+    await a.locator('h2.remh', { hasText: 'Atelier' }).waitFor({ state: 'detached' });
     await cdp.detach();
   }
   await a.getByRole('button', { name: /^Perso \d/ }).click();

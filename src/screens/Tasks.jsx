@@ -17,6 +17,9 @@ export function Tasks({ fabRef, focus, onFocused }) {
   const [sort, setSort] = usePref('tasks-order', 'cat');
   const [showDone, setShowDone] = usePref('tasks-showdone', true);
   const [extraCats, setExtraCats] = useState([]);
+  const [catEdit, setCatEdit] = useState(null); // catégorie dont on ouvre le menu
+  const [catRen, setCatRen] = useState(null);
+  const [catDel, setCatDel] = useState(null); // { name, withTasks } en attente de confirmation
   const [arr, setArrange] = useState(false);
   const [newCat, setNewCat] = useState(false);
   const quickRef = useRef(null);
@@ -41,6 +44,12 @@ export function Tasks({ fabRef, focus, onFocused }) {
   const list = lists.find((l) => l.id === lid) || lists[0];
   const tasks = allTasks(s);
   const pool = tasksOf(list, tasks, s);
+  // Toute catégorie utilisée par une tâche est gardée dans la liste, pour ne pas disparaître quand elle se vide.
+  const usedCats = [...new Set(pool.filter((t) => t.cat).map((t) => t.cat))];
+  const missingCats = usedCats.filter((c) => !(list.cats || []).includes(c));
+  useEffect(() => {
+    if (missingCats.length) updateList(list, { cats: [...(list.cats || []), ...missingCats] }).catch(() => {});
+  }, [list.id, missingCats.join('\n')]);
   const uid = s.user.uid;
   const people = Object.fromEntries(s.members.map((m) => [m.id, m]));
   const perso = !list.family;
@@ -83,7 +92,8 @@ export function Tasks({ fabRef, focus, onFocused }) {
   const G = {};
   if (sortKey === 'cat') {
     G[''] = { o: 0, a: [] };
-    extraCats.forEach((c) => { G[c] = { o: 1, a: [] }; });
+    // Les catégories restent même vides : elles sont gardées dans la liste (list.cats).
+    [...(list.cats || []), ...extraCats].forEach((c) => { if (c) G[c] = { o: 1, a: [] }; });
   }
   shown.forEach((t) => {
     const [k, o] = key(t);
@@ -239,6 +249,9 @@ export function Tasks({ fabRef, focus, onFocused }) {
                   <h2 class={'remh' + (g.name === 'En retard' ? ' danger' : '')}>
                     {arrange && grip('la catégorie ' + g.name, 'c', dropCat)}
                     <span>{g.name}</span>{g.open > 0 && <span class="n">{g.open}</span>}
+                    {sortKey === 'cat' && !arrange && (
+                      <button type="button" class="catmore" aria-label={'Modifier la catégorie ' + g.name} onClick={() => setCatEdit(g.name)}>•••</button>
+                    )}
                   </h2>
                 )}
                 <div class="card">
@@ -264,11 +277,61 @@ export function Tasks({ fabRef, focus, onFocused }) {
             </div>
           </>
         )}
+        {catEdit && (() => {
+          const inCat = pool.filter((t) => t.cat === catEdit);
+          const mine = inCat.filter((t) => canEdit(t, s));
+          const others = inCat.length - mine.length;
+          const close = () => setCatEdit(null);
+          return (
+            <Sheet title={catEdit} onCancel={close}>
+              <p class="small muted" style="margin:0">{inCat.length ? plural(inCat.length, 'tâche') + ' dans cette catégorie.' : 'Aucune tâche dans cette catégorie.'}</p>
+              <button type="button" class="btn soft" onClick={() => { setCatRen(catEdit); close(); }}>Renommer</button>
+              <button type="button" class="btn soft danger-text" onClick={() => { setCatDel({ name: catEdit, withTasks: false }); close(); }}>
+                {mine.length ? 'Supprimer la catégorie (garder les tâches)' : 'Supprimer la catégorie'}
+              </button>
+              {mine.length > 0 && (
+                <button type="button" class="btn red" onClick={() => { setCatDel({ name: catEdit, withTasks: true }); close(); }}>Supprimer la catégorie et ses tâches</button>
+              )}
+              {others > 0 && <p class="note" style="margin:0">{plural(others, 'tâche')} d’autres membres ne {others > 1 ? 'peuvent' : 'peut'} pas être modifiée{others > 1 ? 's' : ''} par vous et {others > 1 ? 'restent' : 'reste'} dans la catégorie.</p>}
+            </Sheet>
+          );
+        })()}
+        {catDel && (() => {
+          const mine = pool.filter((t) => t.cat === catDel.name && canEdit(t, s));
+          const text = catDel.withTasks
+            ? `Supprimer la catégorie « ${catDel.name} » et mettre ses ${plural(mine.length, 'tâche')} à la corbeille ?`
+            : `Supprimer la catégorie « ${catDel.name} » ?` + (mine.length ? ` Ses ${plural(mine.length, 'tâche')} ${mine.length > 1 ? 'restent' : 'reste'}, sans catégorie.` : '');
+          return (
+            <Confirm text={text} onNo={() => setCatDel(null)} onYes={() => {
+              const { name, withTasks } = catDel;
+              setCatDel(null);
+              mine.forEach((t) => (withTasks ? trashTask(t) : patchTask(t, { cat: '' })));
+              updateList(list, { cats: (list.cats || []).filter((c) => c !== name) });
+              setExtraCats(extraCats.filter((c) => c !== name));
+              toast(withTasks ? 'Catégorie supprimée, tâches à la corbeille' : 'Catégorie supprimée');
+            }} />
+          );
+        })()}
+        {catRen && (
+          <Prompt title="Renommer la catégorie" label="Nom de la catégorie" value={catRen} onCancel={() => setCatRen(null)}
+            onSave={(v) => {
+              const old = catRen; setCatRen(null);
+              v = v.trim();
+              if (!v || v === old) return;
+              pool.filter((t) => t.cat === old && canEdit(t, s)).forEach((t) => patchTask(t, { cat: v }));
+              const cats = list.cats || [];
+              updateList(list, { cats: cats.includes(old) ? [...new Set(cats.map((c) => (c === old ? v : c)))] : [...cats, v] });
+              setExtraCats(extraCats.map((c) => (c === old ? v : c)));
+            }} />
+        )}
         {newCat && (
           <Prompt title="Nouvelle catégorie" label="Nom de la catégorie" placeholder="Maison, Voiture, Écoles…" onCancel={() => setNewCat(false)}
             onSave={(v) => {
               setNewCat(false);
-              if (!groups.some((g) => g.name.toLowerCase() === v.toLowerCase())) setExtraCats([...extraCats, v]);
+              if (!groups.some((g) => g.name.toLowerCase() === v.toLowerCase())) {
+                setExtraCats([...extraCats, v]);
+                updateList(list, { cats: [...(list.cats || []), v] });
+              }
               setTimeout(() => { const el = document.querySelector(`.qadd input[data-cat="${CSS.escape(v)}"]`); if (el) el.focus(); }, 50);
             }} />
         )}
