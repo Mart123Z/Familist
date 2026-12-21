@@ -30,9 +30,17 @@ export function Sheet({ title, onCancel, onSave, saveLabel = 'Enregistrer', chil
   );
 }
 
-export const Avatar = ({ name, color, size = '' }) => (
-  <span class={'avatar ' + size} style={{ background: color || '#2f4bd8' }} aria-hidden="true">{initial(name)}</span>
-);
+/** Avatar : une photo, un emoji ou une lettre (av = « p:… », « e:… » ou « l:… »), sinon l'initiale du prénom. */
+export const Avatar = ({ name, color, av, size = '' }) => {
+  const k = av && av.slice(0, 2);
+  const v = av && av.slice(2);
+  if (k === 'p:' && v) return <span class={'avatar pic ' + size} aria-hidden="true"><img src={v} alt="" /></span>;
+  return (
+    <span class={'avatar ' + size + (k === 'e:' && v ? ' emo' : '')} style={{ background: color || '#2f4bd8' }} aria-hidden="true">
+      {(k === 'e:' || k === 'l:') && v ? v : initial(name)}
+    </span>
+  );
+};
 
 export const CheckBtn = ({ on, square, onClick, label }) => (
   <button type="button" class={'check' + (square ? ' sq' : '') + (on ? ' on' : '')} onClick={onClick} aria-label={label} aria-pressed={on ? 'true' : 'false'}>
@@ -77,13 +85,13 @@ function FileField({ camera, disabled, onFile }) {
  * Sur téléphone, il propose « Prendre une photo » ou « Choisir dans la galerie » :
  * depuis Android 14, un simple champ « image » n'ouvre que la galerie, sans l'appareil photo.
  */
-export function PhotoInput({ onPhoto, children, class: cls = 'addphoto', label = 'Ajouter une photo' }) {
+export function PhotoInput({ onPhoto, children, class: cls = 'addphoto', label = 'Ajouter une photo', size = 1024 }) {
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState(false);
   const take = async (f) => {
     setMenu(false);
     setBusy(true);
-    try { onPhoto(await compressImage(f)); } catch (err) { toast(err.message); }
+    try { onPhoto(await compressImage(f, size)); } catch (err) { toast(err.message); }
     setBusy(false);
   };
   if (!touch()) {

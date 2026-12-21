@@ -71,7 +71,7 @@ export function DesktopMain({ onJoin }) {
           <div class="sidefoot">
             <div class="tip"><b>Raccourcis clavier</b>N : nouveau · / : chercher · 1 à 4 : changer d’onglet</div>
             <button type="button" class="me" onClick={() => go('family')}>
-              <Avatar name={me.name} color={color} size="md" />
+              <Avatar name={me.name} color={color} av={me.av} size="md" />
               <span style="flex:1;min-width:0;text-align:left"><b style="display:block">{me.name}</b><SyncStatus /></span>
             </button>
           </div>

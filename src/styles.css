@@ -529,3 +529,14 @@ body.sorting { -webkit-user-select: none; user-select: none; cursor: grabbing; }
 body.sort-shops .shopsec > .card { display: none; }
 body.sort-rays .raygrp > .catrow { display: none; }
 body.sort-drop [data-sortrow] { transition: none; }
+
+/* ---------- Avatars : photo, emoji ou lettres ---------- */
+.avatar.pic { background: var(--line); overflow: hidden; }
+.avatar.pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar.emo { font-size: 1.35em; line-height: 1; }
+.avatar.xl { width: 64px; height: 64px; font-size: 24px; font-weight: 800; }
+.avatar.xl.emo { font-size: 34px; }
+.avatpick, .avpick { display: flex; align-items: center; gap: 14px; }
+.emojis { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.emojis button { border: 0; background: none; font-size: 24px; aspect-ratio: 1; border-radius: 10px; padding: 0; }
+.emojis button[aria-pressed='true'] { background: var(--sel-row); box-shadow: inset 0 0 0 2px var(--accent); }

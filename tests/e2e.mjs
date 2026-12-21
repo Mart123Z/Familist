@@ -248,6 +248,23 @@ try {
   await a.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
   await a.getByText('Membres · 2').waitFor();
   await a.getByText(code).waitFor();
+
+  step('Photo de profil : emoji, puis photo');
+  await a.getByRole('button', { name: 'Modifier', exact: true }).click();
+  await a.getByRole('button', { name: 'Emoji', exact: true }).click();
+  await a.getByRole('button', { name: '🐻', exact: true }).click();
+  await a.getByRole('button', { name: 'Enregistrer' }).click();
+  await a.locator('.row', { hasText: 'Alice' }).locator('.avatar', { hasText: '🐻' }).waitFor();
+  await b.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
+  await b.locator('.row', { hasText: 'Alice' }).locator('.avatar', { hasText: '🐻' }).waitFor();
+  await a.getByRole('button', { name: 'Modifier', exact: true }).click();
+  await a.getByRole('button', { name: 'Photo', exact: true }).click();
+  await a.getByRole('button', { name: 'Choisir une photo de profil' }).click();
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
+  await a.locator('label', { hasText: 'Choisir dans la galerie' }).locator('input').setInputFiles({ name: 'moi.png', mimeType: 'image/png', buffer: png });
+  await a.locator('.sheet .avatar.pic img').waitFor();
+  await a.getByRole('button', { name: 'Enregistrer' }).click();
+  await a.locator('.row', { hasText: 'Alice' }).locator('.avatar.pic img').waitFor();
   await shot(a, '09-famille');
 
   step('Thème sombre');

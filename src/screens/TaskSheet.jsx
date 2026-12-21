@@ -170,7 +170,7 @@ export function TaskSheet({ task, onClose, embedded }) {
             <h2>Commentaires</h2>
             {comments.map((c, i) => (
               <div class="comment" key={i}>
-                <Avatar name={c.name} color={c.color} size="sm" />
+                <Avatar name={c.name} color={c.color} av={(s.members.find((m) => m.id === c.by) || {}).av} size="sm" />
                 <div class="bubble"><div class="who">{c.name} · {timeAgo(c.at)}</div><div>{c.text}</div></div>
               </div>
             ))}
