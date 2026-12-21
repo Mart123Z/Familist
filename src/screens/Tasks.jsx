@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { useStore, allTasks } from '../lib/store.js';
-import { toggleTask, deleteTask, setArchived, addList, updateList, deleteList, saveTask, patchTask } from '../lib/actions.js';
+import { useStore, allTasks, trashedTasks } from '../lib/store.js';
+import { toggleTask, trashTask, restoreTask, purgeTasks, setArchived, addList, updateList, deleteList, saveTask, patchTask } from '../lib/actions.js';
 import { startSort, moved } from '../ui/dragsort.js';
 import { getLists, listTitle, tasksOf, isDefaultList, canEdit, listColor, LIST_COLORS } from '../lib/lists.js';
 import { dueInfo, plural } from '../lib/util.js';
@@ -21,6 +21,8 @@ export function Tasks({ fabRef, focus, onFocused }) {
   const [newCat, setNewCat] = useState(false);
   const quickRef = useRef(null);
   const [arch, setArch] = useState(false);
+  const [bin, setBin] = useState(false);
+  const [purge, setPurge] = useState(false);
   const [open, setOpen] = useState(null);
   const [newList, setNewList] = useState(false);
   const [editList, setEditList] = useState(false);
@@ -56,6 +58,8 @@ export function Tasks({ fabRef, focus, onFocused }) {
   const openT = active.filter((t) => !t.done);
   const done = active.filter((t) => t.done);
   const archived = pool.filter((t) => t.archived);
+  const trashed = tasksOf(list, trashedTasks(s), s);
+  const binnable = trashed.filter((t) => canEdit(t, s));
   // Comme dans Rappels : une tâche cochée reste à sa place, grisée, jusqu'à ce qu'on l'archive.
   const shown = showDone ? active : openT;
 
@@ -140,7 +144,7 @@ export function Tasks({ fabRef, focus, onFocused }) {
     const nc = (t.comments || []).length;
     const b = badge(t);
     return (
-      <SwipeRow key={t.id} label={'« ' + t.t + ' »'} disabled={arrange || !canEdit(t, s)} onDelete={() => { deleteTask(t); toast('Tâche supprimée'); }}>
+      <SwipeRow key={t.id} label={'« ' + t.t + ' »'} disabled={arrange || !canEdit(t, s)} onDelete={() => { trashTask(t); toast('Tâche mise à la corbeille'); }}>
         <div class={'task' + (t.done ? ' done' : '') + (desk && open && open.id === t.id ? ' sel' : '')}
           data-id={t.id} data-sortrow={arrange ? 't' : undefined}>
           {arrange && grip('« ' + t.t + ' »', 't', dropTask)}
@@ -188,12 +192,30 @@ export function Tasks({ fabRef, focus, onFocused }) {
   );
   const sortOpts = [['cat', 'Catégorie'], ['due', 'Date'], ['who', 'Personne']].filter(([k]) => !(perso && k === 'who'));
   const countOf = (l) => tasksOf(l, tasks, s).filter((t) => !t.done && !t.archived).length;
-  const pickList = (id) => { setLid(id); setArch(false); setExtraCats([]); if (desk) setOpen(null); };
+  const pickList = (id) => { setLid(id); setArch(false); setBin(false); setExtraCats([]); if (desk) setOpen(null); };
 
   const quick = (cat, ref, ph) => <QuickAdd list={list} cat={cat} inputRef={ref} placeholder={ph} />;
   const tasksView = (
     <>
-        {arch ? (
+        {bin ? (
+          <section class="section">
+            <button type="button" class="capbtn" onClick={() => setBin(false)}><span>Corbeille · {trashed.length}</span><span>Fermer</span></button>
+            <div class="card">
+              {!trashed.length && <div class="row muted">La corbeille est vide.</div>}
+              {trashed.map((t) => (
+                <div class="row short" key={t.id}>
+                  <span class="name" style="color:var(--muted)">{t.t}</span>
+                  {canEdit(t, s) && <button type="button" class="link" onClick={() => { restoreTask(t); toast('Tâche restaurée'); }}>Restaurer</button>}
+                </div>
+              ))}
+            </div>
+            {binnable.length > 0 && <button type="button" class="link danger-text" style="align-self:flex-start;padding:6px 4px" onClick={() => setPurge(true)}>Vider la corbeille</button>}
+            {purge && (
+              <Confirm text={`Supprimer définitivement ${binnable.length > 1 ? 'ces ' + binnable.length + ' tâches' : 'cette tâche'} ? On ne pourra plus les récupérer.`} action="Tout supprimer"
+                onNo={() => setPurge(false)} onYes={() => { setPurge(false); purgeTasks(binnable); toast('Corbeille vidée'); }} />
+            )}
+          </section>
+        ) : arch ? (
           <section class="section">
             <button type="button" class="capbtn" onClick={() => setArch(false)}><span>Archives · {archived.length}</span><span>Fermer</span></button>
             <div class="card">
@@ -238,6 +260,7 @@ export function Tasks({ fabRef, focus, onFocused }) {
                   onClick={() => setArchived(done.filter((t) => canEdit(t, s)), true)}>Archiver</button>
               )}
               <button type="button" class="link" onClick={() => setArch(true)}>Archives</button>
+              <button type="button" class="link" onClick={() => setBin(true)}>Corbeille{trashed.length ? ' · ' + trashed.length : ''}</button>
             </div>
           </>
         )}

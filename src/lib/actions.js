@@ -303,6 +303,15 @@ export const patchTask = (t, patch) => quiet(updateDoc(doc(db, 'tasks', t.id), p
 export const toggleTask = (t) => quiet(updateDoc(doc(db, 'tasks', t.id), { done: !t.done, doneAt: t.done ? deleteField() : now() }));
 export const toggleSub = (t, i) => quiet(updateDoc(doc(db, 'tasks', t.id), { subs: t.subs.map((x, k) => (k === i ? { ...x, done: !x.done } : x)) }));
 export const deleteTask = (t) => quiet(deleteDoc(doc(db, 'tasks', t.id)));
+/** Corbeille : la tâche disparaît des listes mais peut être restaurée. */
+export const trashTask = (t) => quiet(updateDoc(doc(db, 'tasks', t.id), { trashed: now() }));
+export const restoreTask = (t) => quiet(updateDoc(doc(db, 'tasks', t.id), { trashed: null }));
+/** Vide la corbeille : suppression définitive. */
+export const purgeTasks = (tasks) => {
+  const b = writeBatch(db);
+  tasks.slice(0, 450).forEach((t) => b.delete(doc(db, 'tasks', t.id)));
+  return quiet(b.commit());
+};
 export const setArchived = (tasks, archived) => {
   const b = writeBatch(db);
   tasks.slice(0, 450).forEach((t) => b.update(doc(db, 'tasks', t.id), { archived }));
