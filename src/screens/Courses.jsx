@@ -61,11 +61,22 @@ export function Courses({ fabRef }) {
     const shown = moved(rays, from, to);
     saveShop({ id: shop.id, rays: [...shown, ...(shop.rays || []).filter((r) => !shown.includes(r))] });
   };
-  const dropItem = (sib) => (from, to) => {
-    const list = moved(sib, from, to);
-    const base = Math.min(...sib.map((x) => x.ord || 0));
-    list.forEach((x, k) => { if ((x.ord || 0) !== base + k) setItem(x, { ord: base + k }); });
+  // Un produit peut changer de rayon ou de magasin : il prend la place du produit visé.
+  const dropItem = (from, to) => {
+    const ids = [...document.querySelectorAll('[data-sortrow="p"]')].map((el) => el.dataset.id);
+    const it = s.items.find((x) => x.id === ids[from]);
+    const tgt = s.items.find((x) => x.id === ids[to]);
+    if (!it || !tgt) return;
+    const same = (x) => x.s === tgt.s && (x.r || '') === (tgt.r || '');
+    const block = s.items.filter((x) => same(x) && x.id !== it.id).sort((x, y) => (x.ord || 0) - (y.ord || 0));
+    block.splice(block.indexOf(tgt) + (to > from ? 1 : 0), 0, it);
+    const base = Math.min(...block.map((x) => x.ord || 0));
+    block.forEach((x, k) => {
+      if (x === it) setItem(x, { s: tgt.s, r: tgt.r || '', ord: base + k });
+      else if ((x.ord || 0) !== base + k) setItem(x, { ord: base + k });
+    });
   };
+
 
 
   // Nouveau produit : dans le magasin qui en compte le plus (souvent le supermarché).
@@ -187,9 +198,9 @@ export function Courses({ fabRef }) {
         const canArr = arrange && !nq;
         // Produits sans rayon d'abord, puis un bloc par rayon.
         const blocks = [{ r: '', items: g.items.filter((i) => !i.r) }, ...rays.map((r) => ({ r, items: g.items.filter((i) => i.r === r) }))];
-        const itemRow = (it, sib) => (
-          <div class={'catrow' + (it.q > 0 ? ' on' : '')} key={it.id} data-sortrow={canArr ? 'p|' + g.shop.id + '|' + (it.r || '') : undefined}>
-            {canArr && grip(it.n, 'p|' + g.shop.id + '|' + (it.r || ''), dropItem(sib))}
+        const itemRow = (it) => (
+          <div class={'catrow' + (it.q > 0 ? ' on' : '')} key={it.id} data-id={it.id} data-sortrow={canArr ? 'p' : undefined}>
+            {canArr && grip(it.n, 'p', dropItem)}
             <button type="button" class="name" onClick={() => setEdit(it)}>{it.n}</button>
             {canArr ? null : it.q > 0 ? (
               <div class="stepper">
@@ -215,7 +226,7 @@ export function Courses({ fabRef }) {
             <div class="card">
               {!g.items.length && <div class="catrow muted small">Aucun produit</div>}
               {blocks.filter((b) => b.items.length).map((b) => {
-                if (!b.r) return <div class="raygrp" key="-">{b.items.map((it) => itemRow(it, b.items))}</div>;
+                if (!b.r) return <div class="raygrp" key="-">{b.items.map((it) => itemRow(it))}</div>;
                 const fk = g.shop.id + '|' + b.r;
                 const shut = !nq && folded.includes(fk);
                 const on = b.items.filter((x) => x.q > 0).length;
@@ -229,7 +240,7 @@ export function Courses({ fabRef }) {
                         <Down class="raychev" />
                       </button>
                     </div>
-                    {!shut && b.items.map((it) => itemRow(it, b.items))}
+                    {!shut && b.items.map((it) => itemRow(it))}
                   </div>
                 );
               })}
