@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStore, allTasks } from '../lib/store.js';
-import { toggleTask, setArchived, addList, renameList, deleteList, saveTask } from '../lib/actions.js';
-import { getLists, listTitle, tasksOf, isDefaultList, canEdit } from '../lib/lists.js';
+import { toggleTask, setArchived, addList, updateList, deleteList, saveTask } from '../lib/actions.js';
+import { getLists, listTitle, tasksOf, isDefaultList, canEdit, listColor, LIST_COLORS } from '../lib/lists.js';
 import { dueInfo, plural } from '../lib/util.js';
 import { CheckBtn, Avatar, usePref, Prompt, Confirm, Sheet, toast } from '../ui/common.jsx';
 import { Lock } from '../ui/icons.jsx';
@@ -127,9 +127,9 @@ export function Tasks({ fabRef, focus, onFocused }) {
   const dialogs = (
     <>
       {newList && (
-        <NewList hasFamily={!!s.member} onClose={() => setNewList(false)} onCreate={async (name, fam) => {
+        <NewList hasFamily={!!s.member} onClose={() => setNewList(false)} onCreate={async (name, fam, color) => {
           setNewList(false);
-          try { setLid(await addList(name, fam)); } catch (e) { toast('Impossible de créer la liste.'); }
+          try { setLid(await addList(name, fam, color)); } catch (e) { toast('Impossible de créer la liste.'); }
         }} />
       )}
       {editList && <EditList list={list} tasks={pool} onClose={() => setEditList(false)} onDeleted={() => setLid(lists[0].id)} />}
@@ -208,9 +208,11 @@ export function Tasks({ fabRef, focus, onFocused }) {
     </>
   );
 
+  const lc = { '--lc': listColor(list) };
+  const dot = (l) => <i class="ldot" style={{ background: listColor(l) }} aria-hidden="true" />;
   if (desk) {
     return (
-      <>
+      <div class="lcwrap" style={lc}>
         <DeskHead title={listTitle(list)} sub={subLine} />
         <div class="three">
           <div class="pane side3">
@@ -218,7 +220,7 @@ export function Tasks({ fabRef, focus, onFocused }) {
               <h2 class="cap" style="margin-bottom:6px">Listes</h2>
               {lists.map((l) => (
                 <button type="button" key={l.id} class="listbtn" aria-pressed={l.id === list.id ? 'true' : 'false'} onClick={() => pickList(l.id)}>
-                  {!l.family && <Lock />}<span style="flex:1">{l.name}</span><span class="n">{countOf(l)}</span>
+                  {dot(l)}<span style="flex:1">{l.name}</span>{!l.family && <Lock />}<span class="n">{countOf(l)}</span>
                 </button>
               ))}
               <button type="button" class="listbtn add" onClick={() => setNewList(true)}>+ Liste</button>
@@ -239,20 +241,20 @@ export function Tasks({ fabRef, focus, onFocused }) {
           </div>
         </div>
         {dialogs}
-      </>
+      </div>
     );
   }
 
   return (
-    <>
+    <div class="lcwrap" style={lc}>
       <div>
-        <h1 class="title">{listTitle(list)}</h1>
+        <h1 class="title lctitle">{listTitle(list)}</h1>
         <div class="sub">{subLine}</div>
       </div>
       <div class="chips hscroll" role="group" aria-label="Listes">
         {lists.map((l) => (
           <button type="button" key={l.id} class="chip" aria-pressed={l.id === list.id ? 'true' : 'false'} onClick={() => pickList(l.id)}>
-            {!l.family && <Lock />}{l.name}<span class="n">{tasksOf(l, tasks, s).filter((t) => !t.done && !t.archived).length}</span>
+            {dot(l)}{!l.family && <Lock />}{l.name}<span class="n">{tasksOf(l, tasks, s).filter((t) => !t.done && !t.archived).length}</span>
           </button>
         ))}
         <button type="button" class="chip add" onClick={() => setNewList(true)}>+ Liste</button>
@@ -268,7 +270,7 @@ export function Tasks({ fabRef, focus, onFocused }) {
       {tasksView}
       {open && <TaskSheet task={open} onClose={() => setOpen(null)} />}
       {dialogs}
-    </>
+    </div>
   );
 }
 
@@ -293,32 +295,59 @@ function QuickAdd({ list, cat, inputRef, placeholder }) {
   );
 }
 
+/** Pastilles de couleur pour une liste. */
+function ColorPick({ value, onPick }) {
+  return (
+    <div class="field">
+      <span class="lbl">Couleur</span>
+      <div class="swatches" role="radiogroup" aria-label="Couleur de la liste">
+        {LIST_COLORS.map(([c, n]) => (
+          <button type="button" key={c} role="radio" aria-checked={value === c ? 'true' : 'false'} aria-label={n}
+            class="swatch" style={{ background: c }} onClick={() => onPick(c)} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function NewList({ hasFamily, onClose, onCreate }) {
   const [fam, setFam] = useState(false);
+  const [color, setColor] = useState(LIST_COLORS[0][0]);
   return (
-    <Prompt title="Nouvelle liste" label="Nom de la liste" placeholder="Vacances, Maison…" onCancel={onClose} onSave={(v) => onCreate(v, fam)}
-      extra={hasFamily && (
+    <Prompt title="Nouvelle liste" label="Nom de la liste" placeholder="Vacances, Maison…" onCancel={onClose} onSave={(v) => onCreate(v, fam, color)}
+      extra={<>
+        <ColorPick value={color} onPick={setColor} />
+        {hasFamily && (
         <div class="card" style="background:var(--bg)">
           <label class="toggle">
             <span><span style="display:block;font-weight:700">Liste de la famille</span><span class="small muted" style="display:block">Toute la famille la voit et peut la modifier. Sinon, elle est privée.</span></span>
             <button type="button" role="switch" class="switch" aria-checked={fam ? 'true' : 'false'} aria-label="Liste de la famille" onClick={() => setFam(!fam)} />
           </label>
         </div>
-      )} />
+        )}
+      </>} />
   );
 }
 
 function EditList({ list, tasks, onClose, onDeleted }) {
   const [del, setDel] = useState(false);
   const [name, setName] = useState(list.name);
-  const save = () => { if (name.trim() && name.trim() !== list.name) renameList(list, name); onClose(); };
+  const [color, setColor] = useState(listColor(list));
+  const save = () => {
+    const patch = {};
+    if (name.trim() && name.trim() !== list.name) patch.name = name.trim();
+    if (color !== listColor(list)) patch.color = color;
+    if (Object.keys(patch).length) updateList(list, patch);
+    onClose();
+  };
   return (
     <Sheet title="Modifier la liste" onCancel={onClose} onSave={save}>
       <form class="field" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <label for="ln">Nom de la liste</label>
         <input id="ln" class="input" value={name} maxLength={40} onInput={(e) => setName(e.target.value)} />
       </form>
-      <p class="note" style="margin:0">{list.family ? 'Liste de la famille : le nouveau nom s’affiche chez tout le monde.' : 'Liste privée : vous seul la voyez.'}</p>
+      <ColorPick value={color} onPick={setColor} />
+      <p class="note" style="margin:0">{list.family ? 'Liste de la famille : le nom et la couleur changent chez tout le monde.' : 'Liste privée : vous seul la voyez.'}</p>
       {!isDefaultList(list) && <button type="button" class="btn red" onClick={() => setDel(true)}>Supprimer la liste</button>}
       {del && (
         <Confirm text={`Supprimer la liste « ${list.name} » et ses ${plural(tasks.length, 'tâche')} ?`} onNo={() => setDel(false)}
