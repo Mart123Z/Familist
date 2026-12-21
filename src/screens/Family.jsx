@@ -2,8 +2,10 @@ import { useState } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
 import { saveIdentity, updateMe, logOut, leaveFamily, removeMember, changeCode, randomCode } from '../lib/actions.js';
 import { COLORS, initial } from '../lib/util.js';
+import { FRAME_GROUPS, FRAMES } from '../lib/frames.js';
 import { Avatar, Sheet, Confirm, Prompt, toast, PhotoInput, Name, NAME_FONTS, NAME_COLORS } from '../ui/common.jsx';
 
+const frameName = (k) => (FRAMES.find(([x]) => x === k) || [])[1];
 const EMOJIS = ['😀', '😎', '🥳', '🤓', '😺', '🐶', '🐻', '🐼', '🦊', '🐯', '🦁', '🐸', '🐵', '🦄', '🐙', '🐝', '🌸', '🌻', '⭐', '🔥', '⚽', '🎸', '🚀', '🍕'];
 import { Next } from '../ui/icons.jsx';
 import { canInstall, install } from '../lib/install.js';
@@ -51,7 +53,7 @@ export function Family({ onJoin }) {
       <div class="famgrid">
       <div class="famcol">
       <section class="card" style="padding:16px;display:flex;align-items:center;gap:14px">
-        <Avatar name={me.name} color={color} av={me.av} size="lg" />
+        <Avatar name={me.name} color={color} av={me.av} fr={me.fr} size="lg" />
         <div style="flex:1;min-width:0">
           <div style="font-weight:700;font-size:18px"><Name p={me} /></div>
           <div class="muted" style="font-size:14px;overflow-wrap:anywhere">{s.user.email}{admin ? ' · administrateur' : ''}</div>
@@ -66,7 +68,7 @@ export function Family({ onJoin }) {
             <div class="card">
               {s.members.map((m) => (
                 <div class="row" key={m.id}>
-                  <Avatar name={m.name} color={m.color} av={m.av} size="md" />
+                  <Avatar name={m.name} color={m.color} av={m.av} fr={m.fr} size="md" />
                   <Name p={m} style="flex:1;font-weight:600" />
                   <span class="muted" style="font-size:14px">{m.id === uid ? 'Vous' : 'Compte actif'}{s.family && s.family.admin === m.id ? ' · admin' : ''}</span>
                   {admin && m.id !== uid && (
@@ -146,11 +148,12 @@ function EditMe({ me, color, taken, onClose }) {
   const [av, setAv] = useState(me.av || '');
   const [nf, setNf] = useState(me.nf || '');
   const [nc, setNc] = useState(me.nc || '');
+  const [fr, setFr] = useState(me.fr || '');
   const kind = av ? av.slice(0, 1) : 'l';
   const [mode, setMode] = useState(kind);
   const save = () => {
     if (!name.trim()) return;
-    saveIdentity({ name, color: c, av, nf, nc });
+    saveIdentity({ name, color: c, av, nf, nc, fr });
     onClose();
   };
   return (
@@ -158,7 +161,7 @@ function EditMe({ me, color, taken, onClose }) {
       <div class="field">
         <span class="lbl">Photo de profil</span>
         <div class="avpick">
-          <Avatar name={name} color={c} av={av} size="xl" />
+          <Avatar name={name} color={c} av={av} fr={fr} size="xl" />
           <div class="seg" role="group" aria-label="Type d’avatar" style="flex:1">
             {[['l', 'Lettre'], ['e', 'Emoji'], ['p', 'Photo']].map(([k, l]) => (
               <button type="button" key={k} aria-pressed={mode === k ? 'true' : 'false'} onClick={() => setMode(k)}>{l}</button>
@@ -188,6 +191,26 @@ function EditMe({ me, color, taken, onClose }) {
             {av.startsWith('p:') && <button type="button" class="link danger-text" style="align-self:flex-start" onClick={() => setAv('')}>Retirer la photo</button>}
           </div>
         )}
+      </div>
+      <div class="field">
+        <span class="lbl">Cadre{fr && frameName(fr) ? ' : ' + frameName(fr) : ''}</span>
+        <div class="framepick">
+          <button type="button" class="none" aria-label="Aucun cadre" aria-pressed={fr ? 'false' : 'true'} onClick={() => setFr('')}>
+            <Avatar name={name} color={c} av={av} size="md" />
+          </button>
+          {FRAME_GROUPS.map(([g, list]) => (
+            <div class="fgroup" role="group" aria-label={'Cadres : ' + g} key={g}>
+              <span class="ftitle">{g}</span>
+              <div class="frames">
+                {list.map(([k, l]) => (
+                  <button type="button" key={k} aria-label={'Cadre ' + l} title={l} aria-pressed={fr === k ? 'true' : 'false'} onClick={() => setFr(k)}>
+                    <Avatar name={name} color={c} av={av} fr={k} size="md" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
       <div class="field">
         <label for="mn">Prénom</label>

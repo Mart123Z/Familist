@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { frameUrl } from '../lib/frames.js';
 import { useStore, setState } from '../lib/store.js';
 import { compressImage, initial } from '../lib/util.js';
 import { Check, Camera } from './icons.jsx';
@@ -34,8 +35,20 @@ export function Sheet({ title, onCancel, onSave, saveLabel = 'Enregistrer', chil
   );
 }
 
-/** Avatar : une photo, un emoji ou une lettre (av = « p:… », « e:… » ou « l:… »), sinon l'initiale du prénom. */
-export const Avatar = ({ name, color, av, size = '' }) => {
+/** Avatar : une photo, un emoji ou une lettre (av = « p:… », « e:… » ou « l:… »), sinon l'initiale du prénom,
+ *  avec en option un cadre dessiné autour (fr = clé du cadre). */
+export const Avatar = ({ fr, ...p }) => {
+  const f = frameUrl(fr);
+  if (!f) return <AvatarCore {...p} />;
+  return (
+    <span class={'avatar framed ' + (p.size || '')} aria-hidden="true">
+      <AvatarCore {...p} />
+      <img class="avframe" src={f} alt="" />
+    </span>
+  );
+};
+
+const AvatarCore = ({ name, color, av, size = '' }) => {
   const k = av && av.slice(0, 2);
   const v = av && av.slice(2);
   if (k === 'p:' && v) return <span class={'avatar pic ' + size} aria-hidden="true"><img src={v} alt="" /></span>;

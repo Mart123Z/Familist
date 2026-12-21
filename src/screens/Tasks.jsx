@@ -159,7 +159,7 @@ export function Tasks({ fabRef, focus, onFocused }) {
             </div>
             {b && <span class="badge" style="margin-top:6px;padding:3px 8px">{b}</span>}
           </button>
-          {h && <Avatar name={h.name} color={h.color} av={h.av} />}
+          {h && <Avatar name={h.name} color={h.color} av={h.av} fr={h.fr} />}
         </div>
       </SwipeRow>
     );

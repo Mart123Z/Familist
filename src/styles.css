@@ -613,6 +613,17 @@ body.sort-cats .section.rem > .card { display: none; }
 .fontpick button { border: 1.5px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px; padding: 7px 12px; font-size: 16px; font-weight: 700; }
 .fontpick button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .swatch.plain { background: var(--bg); color: var(--ink); font-size: 12px; font-weight: 800; border: 1.5px solid var(--line); }
+/* Cadres de photo de profil : le dessin se pose par-dessus, l'avatar rétrécit dedans. */
+.avatar.framed { position: relative; display: block; background: none; color: inherit; }
+.avatar.framed > .avatar { position: absolute; inset: 0; width: 100%; height: 100%; transform: scale(0.766); }
+.avatar.framed > .avframe { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.framepick { display: flex; flex-direction: column; gap: 12px; }
+.framepick .ftitle { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+.framepick .frames { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 4px; }
+.framepick button { border: 0; background: none; padding: 0; min-height: 52px; border-radius: 12px; display: grid; place-items: center; }
+.framepick button .avatar.md { width: 42px; height: 42px; font-size: 16px; }
+.framepick button.none { justify-self: start; width: 52px; }
+.framepick button[aria-pressed='true'] { background: var(--sel-row); box-shadow: inset 0 0 0 2px var(--accent); }
 /* Place prise par le tableau, avec « Réinitialiser ». */
 .bstats { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); margin: -8px 2px -6px; }
 .bstats .link { font-size: 13px; padding: 4px 0; font-weight: 700; }
