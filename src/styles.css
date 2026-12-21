@@ -519,3 +519,17 @@ button.addphoto, button.addwide { padding: 0; }
 .swatch { width: 36px; height: 36px; border-radius: 50%; border: 0; padding: 0; position: relative; }
 .swatch[aria-checked='true'] { box-shadow: 0 0 0 3px var(--card), 0 0 0 5px currentColor; color: var(--ink); }
 .lcwrap .addcat { color: var(--lc, var(--accent)); }
+
+/* ---------- Réorganiser au doigt : poignées ---------- */
+.grip { flex: none; width: 40px; align-self: stretch; display: grid; place-items: center; color: var(--muted); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.catrow .grip { margin-left: -12px; }
+.ray .grip { margin-right: -10px; }
+.shophead .grip { margin-left: -10px; width: 36px; }
+.raygrp + .raygrp { border-top: 1px solid var(--line); }
+[data-sortrow] { transition: transform 0.18s ease; position: relative; }
+[data-sortrow].dragging { transition: none; z-index: 5; background: var(--card); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); border-radius: 12px; }
+.shopsec.dragging { padding: 8px 10px; background: var(--bg); }
+body.sorting { -webkit-user-select: none; user-select: none; cursor: grabbing; }
+body.sort-shops .shopsec > .card { display: none; }
+body.sort-rays .raygrp > .catrow { display: none; }
+body.sort-drop [data-sortrow] { transition: none; }

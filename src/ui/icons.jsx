@@ -35,6 +35,7 @@ export const Camera = (p) => (
 export const Logo = () => (
   <img src={import.meta.env.BASE_URL + 'icons/icon-192.png'} alt="" aria-hidden="true" width="192" height="192" class="logoimg" />
 );
+export const Grip = (p) => <I d="M5 8h14M5 12h14M5 16h14" sw={2.2} size={20} {...p} />;
 export const Up = (p) => <I d="M18 15l-6-6-6 6" sw={2.2} size={18} {...p} />;
 export const Down = (p) => <I d="M6 9l6 6 6-6" sw={2.2} size={18} {...p} />;
 export const Trash = (p) => <I d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" size={18} {...p} />;
