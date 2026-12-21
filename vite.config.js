@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url)));
 
 export default defineConfig({
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: { __APP_VERSION__: JSON.stringify(pkg.version + ' du ' + new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })) },
   // Sur GitHub Pages, le site est dans un sous-dossier (/Familist/).
   base: process.env.BASE_PATH || '/',
   build: { chunkSizeWarningLimit: 1200 },

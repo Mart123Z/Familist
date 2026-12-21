@@ -202,11 +202,12 @@ export function Tasks({ fabRef, focus, onFocused }) {
         ) : (
           <>
             {!active.length && !extraCats.length && <div class="empty">Rien à faire ici. Touchez « Nouvelle tâche » pour en ajouter une.</div>}
-            {sortKey === 'cat' && active.length > 1 && (
+            {active.length > 0 && (
               <div class="arrbar">
-                <span class="small muted">{arrange ? 'Faites glisser avec la poignée ≡.' : ''}</span>
-                <button type="button" class={arrange ? 'btn small' : 'link'} aria-pressed={arrange ? 'true' : 'false'} onClick={() => setArrange(!arr)}>
-                  {arrange ? 'Terminé' : 'Réorganiser'}
+                <span class="small muted">{arrange ? 'Faites glisser avec la poignée ≡ à gauche.' : ''}</span>
+                <button type="button" class={arrange ? 'btn small' : 'arrbtn'} aria-pressed={arrange ? 'true' : 'false'}
+                  onClick={() => { if (sortKey !== 'cat') { setSort('cat'); setArrange(true); } else setArrange(!arr); }}>
+                  {arrange ? 'Terminé' : <><Grip />Réorganiser</>}
                 </button>
               </div>
             )}
