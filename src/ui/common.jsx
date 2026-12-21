@@ -169,3 +169,29 @@ export function usePref(key, def) {
   const set = (x) => { setV(x); try { localStorage.setItem(k, JSON.stringify(x)); } catch (e) { /* plein */ } };
   return [v, set];
 }
+
+/** Polices proposées pour son prénom. */
+export const NAME_FONTS = [
+  ['', 'Classique', null],
+  ['caveat', 'Manuscrite', "'Caveat', cursive"],
+  ['pacifico', 'Rétro', "'Pacifico', cursive"],
+  ['playfair', 'Élégante', "'Playfair Display', serif"],
+  ['fredoka', 'Ronde', "'Fredoka', sans-serif"],
+  ['mono', 'Machine', "'Space Mono', monospace"],
+  ['marker', 'Feutre', "'Permanent Marker', cursive"]
+];
+/** Couleurs proposées pour son prénom ('' = couleur du texte). */
+export const NAME_COLORS = ['', '#2457FF', '#E5484D', '#F76B15', '#E5A000', '#30A46C', '#12A594', '#8E4EC6', '#D6409F', '#8D6E63'];
+
+/** Style du prénom choisi par la personne (police nf, couleur nc). */
+export function nameStyle(p) {
+  if (!p) return null;
+  const f = NAME_FONTS.find(([k]) => k && k === p.nf);
+  const st = {};
+  if (f) st.fontFamily = f[2];
+  if (p.nc) st.color = p.nc;
+  return f || p.nc ? st : null;
+}
+
+/** Prénom affiché avec sa police et sa couleur. */
+export const Name = ({ p, children, ...rest }) => <span {...rest} class={'pname' + (rest.class ? ' ' + rest.class : '')} style={nameStyle(p)}>{children || (p && p.name)}</span>;

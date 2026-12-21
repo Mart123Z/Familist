@@ -340,10 +340,15 @@ try {
   await a.getByRole('button', { name: 'Modifier', exact: true }).click();
   await a.getByRole('button', { name: 'Emoji', exact: true }).click();
   await a.getByRole('button', { name: '🐻', exact: true }).click();
+  // Police et couleur du prénom.
+  await a.getByRole('group', { name: 'Police du prénom' }).getByRole('button', { name: 'Rétro' }).click();
+  await a.getByRole('button', { name: 'Prénom en #E5484D' }).click();
+  await shot(a, '09b-profil-prenom');
   await a.getByRole('button', { name: 'Enregistrer' }).click();
   await a.locator('.row', { hasText: 'Alice' }).locator('.avatar', { hasText: '🐻' }).waitFor();
   await b.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
   await b.locator('.row', { hasText: 'Alice' }).locator('.avatar', { hasText: '🐻' }).waitFor();
+  await b.waitForFunction(() => [...document.querySelectorAll('.row .pname')].some((n) => n.textContent === 'Alice' && n.style.fontFamily.includes('Pacifico') && n.style.color === 'rgb(229, 72, 77)'));
   await a.getByRole('button', { name: 'Modifier', exact: true }).click();
   await a.getByRole('button', { name: 'Photo', exact: true }).click();
   await a.getByRole('button', { name: 'Choisir une photo de profil' }).click();

@@ -4,7 +4,7 @@ import { useStore, allTasks } from '../lib/store.js';
 import { changeQty } from '../lib/actions.js';
 import { getLists, tasksOf } from '../lib/lists.js';
 import { parseYmd, dayName, shortDate } from '../lib/util.js';
-import { usePref, Toast, Avatar, SyncStatus } from '../ui/common.jsx';
+import { usePref, Toast, Avatar, SyncStatus, Name } from '../ui/common.jsx';
 import { Tab, Logo } from '../ui/icons.jsx';
 import { InstallBanner } from '../ui/InstallBanner.jsx';
 import { DeskCtx, DeskHead } from '../ui/desk.jsx';
@@ -73,7 +73,7 @@ export function DesktopMain({ onJoin }) {
             <div class="tip"><b>Raccourcis clavier</b>N : nouveau · / : chercher · 1 à 5 : changer d’onglet</div>
             <button type="button" class="me" onClick={() => go('family')}>
               <Avatar name={me.name} color={color} av={me.av} size="md" />
-              <span style="flex:1;min-width:0;text-align:left"><b style="display:block">{me.name}</b><SyncStatus /></span>
+              <span style="flex:1;min-width:0;text-align:left"><b style="display:block"><Name p={me} /></b><SyncStatus /></span>
             </button>
           </div>
         </aside>

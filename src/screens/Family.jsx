@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
 import { saveIdentity, updateMe, logOut, leaveFamily, removeMember, changeCode, randomCode } from '../lib/actions.js';
 import { COLORS, initial } from '../lib/util.js';
-import { Avatar, Sheet, Confirm, Prompt, toast, PhotoInput } from '../ui/common.jsx';
+import { Avatar, Sheet, Confirm, Prompt, toast, PhotoInput, Name, NAME_FONTS, NAME_COLORS } from '../ui/common.jsx';
 
 const EMOJIS = ['😀', '😎', '🥳', '🤓', '😺', '🐶', '🐻', '🐼', '🦊', '🐯', '🦁', '🐸', '🐵', '🦄', '🐙', '🐝', '🌸', '🌻', '⭐', '🔥', '⚽', '🎸', '🚀', '🍕'];
 import { Next } from '../ui/icons.jsx';
@@ -53,7 +53,7 @@ export function Family({ onJoin }) {
       <section class="card" style="padding:16px;display:flex;align-items:center;gap:14px">
         <Avatar name={me.name} color={color} av={me.av} size="lg" />
         <div style="flex:1;min-width:0">
-          <div style="font-weight:700;font-size:18px">{me.name}</div>
+          <div style="font-weight:700;font-size:18px"><Name p={me} /></div>
           <div class="muted" style="font-size:14px;overflow-wrap:anywhere">{s.user.email}{admin ? ' · administrateur' : ''}</div>
         </div>
         <button type="button" class="btn soft" onClick={() => setEditMe(true)}>Modifier</button>
@@ -67,7 +67,7 @@ export function Family({ onJoin }) {
               {s.members.map((m) => (
                 <div class="row" key={m.id}>
                   <Avatar name={m.name} color={m.color} av={m.av} size="md" />
-                  <span style="flex:1;font-weight:600">{m.name}</span>
+                  <Name p={m} style="flex:1;font-weight:600" />
                   <span class="muted" style="font-size:14px">{m.id === uid ? 'Vous' : 'Compte actif'}{s.family && s.family.admin === m.id ? ' · admin' : ''}</span>
                   {admin && m.id !== uid && (
                     <button type="button" class="link danger-text" onClick={() => setConf({
@@ -144,11 +144,13 @@ function EditMe({ me, color, taken, onClose }) {
   const [name, setName] = useState(me.name);
   const [c, setC] = useState(color);
   const [av, setAv] = useState(me.av || '');
+  const [nf, setNf] = useState(me.nf || '');
+  const [nc, setNc] = useState(me.nc || '');
   const kind = av ? av.slice(0, 1) : 'l';
   const [mode, setMode] = useState(kind);
   const save = () => {
     if (!name.trim()) return;
-    saveIdentity({ name, color: c, av });
+    saveIdentity({ name, color: c, av, nf, nc });
     onClose();
   };
   return (
@@ -190,6 +192,21 @@ function EditMe({ me, color, taken, onClose }) {
       <div class="field">
         <label for="mn">Prénom</label>
         <input id="mn" class="input" value={name} maxLength={30} onInput={(e) => setName(e.target.value)} />
+      </div>
+      <div class="field">
+        <span class="lbl">Mon prénom s’affiche ainsi</span>
+        <div class="namepreview"><Name p={{ name: name || 'Prénom', nf, nc }} /></div>
+        <div class="fontpick" role="group" aria-label="Police du prénom">
+          {NAME_FONTS.map(([k, l, ff]) => (
+            <button type="button" key={k || 'base'} aria-pressed={nf === k ? 'true' : 'false'} style={ff ? { fontFamily: ff } : null} onClick={() => setNf(k)}>{l}</button>
+          ))}
+        </div>
+        <div class="colors" role="group" aria-label="Couleur du prénom" style="gap:10px">
+          {NAME_COLORS.map((x) => (
+            <button type="button" key={x || 'base'} class={'swatch' + (x ? '' : ' plain')} style={x ? { background: x } : null}
+              aria-label={x ? 'Prénom en ' + x : 'Prénom couleur normale'} aria-pressed={nc === x ? 'true' : 'false'} onClick={() => setNc(x)}>{x ? '' : 'Aa'}</button>
+          ))}
+        </div>
       </div>
       <div class="field">
         <span class="lbl">Ma couleur</span>

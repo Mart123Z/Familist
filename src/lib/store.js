@@ -88,9 +88,9 @@ function subFamily(fid) {
 function syncAvatar() {
   const p = state.profile, m = state.member, fid = p && p.familyId;
   if (!p || !m || !fid || m.id !== (state.user && state.user.uid)) return;
-  const av = p.av || '';
-  if ((m.av || '') !== av || (p.name && m.name !== p.name)) {
-    updateDoc(doc(db, 'families', fid, 'members', m.id), { av, name: p.name || m.name }).catch(() => {});
+  const av = p.av || '', nf = p.nf || '', nc = p.nc || '';
+  if ((m.av || '') !== av || (m.nf || '') !== nf || (m.nc || '') !== nc || (p.name && m.name !== p.name)) {
+    updateDoc(doc(db, 'families', fid, 'members', m.id), { av, nf, nc, name: p.name || m.name }).catch(() => {});
   }
 }
 
