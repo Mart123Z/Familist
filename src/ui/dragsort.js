@@ -33,21 +33,29 @@ export function startSort(e, group, onDrop, collapse) {
   const s0 = sc.scrollTop;
   const rects = rows.map((r) => { const b = r.getBoundingClientRect(); return { top: b.top + s0, h: b.height }; });
   const h = rects[from].h;
-  // Place occupée par la ligne, marge comprise.
-  const slot = from < rows.length - 1 ? rects[from + 1].top - rects[from].top
-    : from > 0 ? rects[from].top - (rects[from - 1].top + rects[from - 1].h) + h : h;
   const startY = e.clientY + s0;
   let y = e.clientY;
   let target = from;
   let raf = 0;
 
+  // Copie flottante au-dessus de tout (la carte d'origine coupe ce qui dépasse) ; la ligne reste en place, estompée.
+  const box = row.getBoundingClientRect();
+  const ghost = row.cloneNode(true);
+  ghost.removeAttribute('data-sortrow');
+  ghost.classList.add('sortghost');
+  Object.assign(ghost.style, { position: 'fixed', left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px', margin: '0', zIndex: '1000', pointerEvents: 'none' });
+  document.body.appendChild(ghost);
+  const line = document.createElement('div');
+  line.className = 'sortline';
+  document.body.appendChild(line);
+  const y0 = e.clientY;
   row.classList.add('dragging');
   document.body.classList.add('sorting');
   try { handle.setPointerCapture(e.pointerId); } catch (err) { /* ancien navigateur */ }
 
   const update = () => {
     const dy = y + sc.scrollTop - startY;
-    row.style.transform = `translateY(${dy}px)`;
+    ghost.style.transform = `translateY(${y - y0}px) scale(1.02)`;
     const c = rects[from].top + h / 2 + dy;
     let t = from;
     rects.forEach((r, j) => {
@@ -55,11 +63,12 @@ export function startSort(e, group, onDrop, collapse) {
       if (j > from && c > r.top + r.h / 2) t = Math.max(t, j);
     });
     target = t;
-    rows.forEach((r, j) => {
-      if (j === from) return;
-      const sh = j > from && j <= t ? -slot : j < from && j >= t ? slot : 0;
-      r.style.transform = sh ? `translateY(${sh}px)` : '';
-    });
+    // Trait bleu à l'endroit où la ligne va être posée.
+    if (t === from) line.style.display = 'none';
+    else {
+      const rb = rows[t].getBoundingClientRect();
+      Object.assign(line.style, { display: 'block', left: rb.left + 'px', width: rb.width + 'px', top: (t > from ? rb.bottom : rb.top) - 2 + 'px' });
+    }
   };
   // Défilement automatique près des bords.
   const tick = () => {
@@ -81,6 +90,8 @@ export function startSort(e, group, onDrop, collapse) {
     // Remise en place sans animation : la nouvelle liste s'affiche tout de suite à sa place.
     document.body.classList.add('sort-drop');
     rows.forEach((r) => { r.style.transform = ''; });
+    ghost.remove();
+    line.remove();
     row.classList.remove('dragging');
     requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('sort-drop')));
     document.body.classList.remove('sorting');

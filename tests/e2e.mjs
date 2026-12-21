@@ -30,13 +30,12 @@ async function person() {
 }
 // Le bouton + est caché tant qu'un champ a le focus (clavier ouvert sur téléphone).
 const fabTask = async (page) => {
-  await page.evaluate(() => document.activeElement && document.activeElement.blur());
-  try {
-    await page.getByRole('button', { name: 'Ajouter : Tâche' }).click({ timeout: 5000 });
-  } catch (e) {
-    console.log('FAB', await page.evaluate(() => [document.body.className, document.activeElement && document.activeElement.outerHTML.slice(0, 150), !!document.querySelector('.fab')]));
-    throw e;
+  for (let k = 0; k < 20; k++) {
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
+    await page.waitForTimeout(150);
+    if (await page.getByRole('button', { name: 'Ajouter : Tâche' }).isVisible()) break;
   }
+  await page.getByRole('button', { name: 'Ajouter : Tâche' }).click();
 };
 const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` });
 const step = (t) => console.log('•', t);
@@ -113,6 +112,7 @@ try {
     const t = await target.boundingBox();
     const ty = below ? t.y + t.height * 0.75 : t.y + t.height * 0.25;
     await a.mouse.move(g.x + g.width / 2, ty, { steps: 12 });
+    await shot(a, '04d-glisser');
     await a.mouse.up();
   };
   await drag(a.getByRole('button', { name: 'Déplacer le magasin ' + shops0[0] }), a.locator('.shophead', { hasText: shops0[1] }));
