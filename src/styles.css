@@ -523,8 +523,10 @@ button.addphoto, button.addwide { padding: 0; }
 .shophead .grip { margin-left: -10px; width: 36px; }
 .raygrp + .raygrp { border-top: 1px solid var(--line); }
 [data-sortrow] { transition: transform 0.18s ease; position: relative; }
-[data-sortrow].dragging { transition: none; z-index: 5; background: var(--card); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); border-radius: 12px; }
-.shopsec.dragging { padding: 8px 10px; background: var(--bg); }
+[data-sortrow].dragging { transition: none; opacity: 0.25; }
+.sortghost { background: var(--card); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.25); border-radius: 12px; list-style: none; transform-origin: center; }
+.sortghost.shopsec { padding: 8px 10px; background: var(--bg); }
+.sortghost.raygrp .catrow { display: none; }
 body.sorting { -webkit-user-select: none; user-select: none; cursor: grabbing; }
 body.sort-shops .shopsec > .card { display: none; }
 body.sort-rays .raygrp > .catrow { display: none; }
@@ -571,3 +573,4 @@ body.sort-drop [data-sortrow] { transition: none; }
 .nph { color: rgba(0,0,0,.35); font-weight: 500; font-size: 14px; }
 .bresize { position: absolute; right: -12px; bottom: -12px; width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 2.5px solid #2457FF; touch-action: none; cursor: nwse-resize; }
 @media (min-width: 1024px) { .bview { height: calc(100vh - 230px); } }
+.sortline { position: fixed; display: none; height: 4px; border-radius: 2px; background: var(--accent); z-index: 999; pointer-events: none; box-shadow: 0 0 0 2px var(--card); }
