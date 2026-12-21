@@ -3,7 +3,8 @@ import { useStore } from '../lib/store.js';
 import { changeQty, setItem, finishShopping, saveShop } from '../lib/actions.js';
 import { plural } from '../lib/util.js';
 import { CheckBtn, SyncStatus, usePref, Confirm } from '../ui/common.jsx';
-import { Info, Search, Down, Up } from '../ui/icons.jsx';
+import { Info, Search, Down, Grip } from '../ui/icons.jsx';
+import { startSort, moved } from '../ui/dragsort.js';
 import { ProductSheet } from './ProductSheet.jsx';
 import { useDesktop, DeskHead } from '../ui/desk.jsx';
 import { ShopsSheet } from './ShopsSheet.jsx';
@@ -38,10 +39,10 @@ export function Courses({ fabRef }) {
   const desk = useDesktop();
   const [arrange, setArrange] = useState(false);
   const fold = (k) => setFolded(folded.includes(k) ? folded.filter((x) => x !== k) : [...folded, k]);
-  const arrows = (what, up, down, go) => (
-    <span class="arrows">
-      <button type="button" class="iconbtn" aria-label={'Monter ' + what} disabled={!up} onClick={() => go(-1)}><Up /></button>
-      <button type="button" class="iconbtn" aria-label={'Descendre ' + what} disabled={!down} onClick={() => go(1)}><Down /></button>
+  const grip = (what, group, onDrop, collapse) => (
+    <span class="grip" role="button" aria-label={'Déplacer ' + what} title="Glisser pour déplacer"
+      onPointerDown={(e) => startSort(e, group, onDrop, collapse)}>
+      <Grip />
     </span>
   );
   // Rayons dans l'ordre affiché (ceux du magasin, puis ceux que seuls des produits utilisent).
@@ -50,30 +51,22 @@ export function Courses({ fabRef }) {
     g.items.forEach((i) => { if (i.r && !r.includes(i.r)) r.push(i.r); });
     return r.filter((x) => g.items.some((i) => i.r === x));
   };
-  const moveShop = (shop, d) => {
-    const i = s.shops.findIndex((x) => x.id === shop.id);
-    const j = i + d;
-    if (i < 0 || j < 0 || j >= s.shops.length) return;
-    const list = [...s.shops];
-    [list[i], list[j]] = [list[j], list[i]];
+  const dropShop = (from, to) => {
+    const list = moved(shopsShown.filter((g) => g.shop.id !== '?').map((g) => g.shop), from, to);
+    const rest = s.shops.filter((x) => !list.includes(x));
     // Réécrit un ordre propre (les anciens magasins peuvent avoir le même rang).
-    list.forEach((x, k) => { if ((x.ord || 0) !== k + 1) saveShop({ id: x.id, ord: k + 1 }); });
+    [...list, ...rest].forEach((x, k) => { if ((x.ord || 0) !== k + 1) saveShop({ id: x.id, ord: k + 1 }); });
   };
-  const moveRay = (shop, rays, i, d) => {
-    const j = i + d;
-    if (j < 0 || j >= rays.length) return;
-    const shown = [...rays];
-    [shown[i], shown[j]] = [shown[j], shown[i]];
+  const dropRay = (shop, rays) => (from, to) => {
+    const shown = moved(rays, from, to);
     saveShop({ id: shop.id, rays: [...shown, ...(shop.rays || []).filter((r) => !shown.includes(r))] });
   };
-  const moveItem = (sib, i, d) => {
-    const j = i + d;
-    if (j < 0 || j >= sib.length) return;
-    const list = [...sib];
-    [list[i], list[j]] = [list[j], list[i]];
+  const dropItem = (sib) => (from, to) => {
+    const list = moved(sib, from, to);
     const base = Math.min(...sib.map((x) => x.ord || 0));
     list.forEach((x, k) => { if ((x.ord || 0) !== base + k) setItem(x, { ord: base + k }); });
   };
+
 
   // Nouveau produit : dans le magasin qui en compte le plus (souvent le supermarché).
   const mainShop = () => {
@@ -180,7 +173,7 @@ export function Courses({ fabRef }) {
       )}
       {!nq && (
         <div class="arrbar">
-          <span class="small muted">{arrange ? 'Rangez avec les flèches.' : ''}</span>
+          <span class="small muted">{arrange ? 'Faites glisser avec la poignée ≡.' : ''}</span>
           <button type="button" class={arrange ? 'btn small' : 'link'} aria-pressed={arrange ? 'true' : 'false'} onClick={() => setArrange(!arrange)}>
             {arrange ? 'Terminé' : 'Réorganiser'}
           </button>
@@ -192,54 +185,53 @@ export function Courses({ fabRef }) {
         const shopShut = !nq && folded.includes(sk);
         const rays = raysOf(g);
         const canArr = arrange && !nq;
-        const si = s.shops.findIndex((x) => x.id === g.shop.id);
-        let last = null;
+        // Produits sans rayon d'abord, puis un bloc par rayon.
+        const blocks = [{ r: '', items: g.items.filter((i) => !i.r) }, ...rays.map((r) => ({ r, items: g.items.filter((i) => i.r === r) }))];
+        const itemRow = (it, sib) => (
+          <div class={'catrow' + (it.q > 0 ? ' on' : '')} key={it.id} data-sortrow={canArr ? 'p|' + g.shop.id + '|' + (it.r || '') : undefined}>
+            {canArr && grip(it.n, 'p|' + g.shop.id + '|' + (it.r || ''), dropItem(sib))}
+            <button type="button" class="name" onClick={() => setEdit(it)}>{it.n}</button>
+            {canArr ? null : it.q > 0 ? (
+              <div class="stepper">
+                <button type="button" aria-label={'Moins de ' + it.n} onClick={() => changeQty(it, -1)}>−</button>
+                <b>{it.q}</b>
+                <button type="button" aria-label={'Plus de ' + it.n} onClick={() => changeQty(it, 1)}>+</button>
+              </div>
+            ) : (
+              <button type="button" class="plus" aria-label={'Ajouter ' + it.n + ' à la liste'} onClick={() => changeQty(it, 1)}>+</button>
+            )}
+          </div>
+        );
         return (
-          <section class="section" key={g.shop.id}>
+          <section class="section shopsec" key={g.shop.id} data-sortrow={canArr && g.shop.id !== '?' ? 'shops' : undefined}>
             <div class="shophead">
+              {canArr && g.shop.id !== '?' && grip('le magasin ' + g.shop.name, 'shops', dropShop, 'sort-shops')}
               <button type="button" class={'shopbtn' + (shopShut ? ' shut' : '')} aria-expanded={shopShut ? 'false' : 'true'} onClick={() => fold(sk)}>
                 <Down class="raychev" /><h2>{g.shop.name}</h2>
               </button>
               <span class="small muted">{shopShut ? g.items.length + ' produits' + (n ? ' · ' : '') : ''}{n ? n + ' sur la liste' : ''}</span>
-              {canArr && g.shop.id !== '?' && arrows('le magasin ' + g.shop.name, si > 0, si < s.shops.length - 1, (d) => moveShop(g.shop, d))}
             </div>
             {!shopShut && (
             <div class="card">
               {!g.items.length && <div class="catrow muted small">Aucun produit</div>}
-              {g.items.map((it) => {
-                const head = it.r && it.r !== last;
-                last = it.r;
-                const fk = g.shop.id + '|' + (it.r || '');
-                const shut = !nq && it.r && folded.includes(fk);
-                const rayItems = head ? g.items.filter((x) => x.r === it.r) : null;
-                const rayOn = rayItems ? rayItems.filter((x) => x.q > 0).length : 0;
-                const ri = rays.indexOf(it.r);
-                const sib = g.items.filter((x) => (x.r || '') === (it.r || ''));
-                const ii = sib.indexOf(it);
-                return [
-                  head && (
-                    <div class={'ray' + (shut ? ' shut' : '')} key={'r' + it.id}>
+              {blocks.filter((b) => b.items.length).map((b) => {
+                if (!b.r) return <div class="raygrp" key="-">{b.items.map((it) => itemRow(it, b.items))}</div>;
+                const fk = g.shop.id + '|' + b.r;
+                const shut = !nq && folded.includes(fk);
+                const on = b.items.filter((x) => x.q > 0).length;
+                return (
+                  <div class="raygrp" key={'r' + b.r} data-sortrow={canArr ? 'r|' + g.shop.id : undefined}>
+                    <div class={'ray' + (shut ? ' shut' : '')}>
+                      {canArr && grip('le rayon ' + b.r, 'r|' + g.shop.id, dropRay(g.shop, rays), 'sort-rays')}
                       <button type="button" class="raytog" aria-expanded={shut ? 'false' : 'true'} onClick={() => fold(fk)}>
-                        <span class="rayn">{it.r}</span>
-                        <span class="rayc">{rayOn ? rayOn + ' sur la liste · ' : ''}{rayItems.length}</span>
+                        <span class="rayn">{b.r}</span>
+                        <span class="rayc">{on ? on + ' sur la liste · ' : ''}{b.items.length}</span>
                         <Down class="raychev" />
                       </button>
-                      {canArr && arrows('le rayon ' + it.r, ri > 0, ri < rays.length - 1, (d) => moveRay(g.shop, rays, ri, d))}
                     </div>
-                  ),
-                  !shut && <div class={'catrow' + (it.q > 0 ? ' on' : '')} key={it.id}>
-                    <button type="button" class="name" onClick={() => setEdit(it)}>{it.n}</button>
-                    {canArr ? arrows(it.n, ii > 0, ii < sib.length - 1, (d) => moveItem(sib, ii, d)) : it.q > 0 ? (
-                      <div class="stepper">
-                        <button type="button" aria-label={'Moins de ' + it.n} onClick={() => changeQty(it, -1)}>−</button>
-                        <b>{it.q}</b>
-                        <button type="button" aria-label={'Plus de ' + it.n} onClick={() => changeQty(it, 1)}>+</button>
-                      </div>
-                    ) : (
-                      <button type="button" class="plus" aria-label={'Ajouter ' + it.n + ' à la liste'} onClick={() => changeQty(it, 1)}>+</button>
-                    )}
+                    {!shut && b.items.map((it) => itemRow(it, b.items))}
                   </div>
-                ];
+                );
               })}
             </div>
             )}

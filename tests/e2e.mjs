@@ -21,7 +21,7 @@ await new Promise((ok, ko) => {
 const browser = await chromium.launch();
 const errors = [];
 async function person() {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR' });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR', hasTouch: true });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|ERR_|net::/.test(m.text()) && errors.push(m.text()));
@@ -93,14 +93,39 @@ try {
   await a.locator('.shopbtn', { hasText: 'Super U' }).click();
   await a.waitForFunction((n) => document.querySelectorAll('.catrow').length === n, before);
   await a.getByRole('button', { name: 'Réorganiser' }).click();
-  await a.getByRole('button', { name: 'Monter le magasin ' + shops0[1] }).click();
+  // Glisser une poignée jusque sous la ligne visée.
+  const drag = async (grip, target, below = true) => {
+    await grip.scrollIntoViewIfNeeded();
+    const g = await grip.boundingBox();
+    await a.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+    await a.mouse.down();
+    await a.mouse.move(g.x + g.width / 2, g.y + g.height / 2 + 5, { steps: 2 });
+    const t = await target.boundingBox();
+    const ty = below ? t.y + t.height * 0.75 : t.y + t.height * 0.25;
+    await a.mouse.move(g.x + g.width / 2, ty, { steps: 12 });
+    await a.mouse.up();
+  };
+  await drag(a.getByRole('button', { name: 'Déplacer le magasin ' + shops0[0] }), a.locator('.shophead', { hasText: shops0[1] }));
   await a.waitForFunction((n) => document.querySelector('.shopbtn h2').textContent === n, shops0[1]);
   const rayNames = async () => a.locator('.ray .rayn').allTextContents();
   const r0 = await rayNames();
-  await a.getByRole('button', { name: 'Descendre le rayon ' + r0[0] }).click();
+  await drag(a.getByRole('button', { name: 'Déplacer le rayon ' + r0[0] }), a.locator('.ray', { hasText: r0[1] }));
   await a.waitForFunction((n) => document.querySelectorAll('.ray .rayn')[1].textContent === n, r0[0]);
   const p0 = await a.locator('.catrow .name').allTextContents();
-  await a.getByRole('button', { name: 'Descendre ' + p0[0], exact: true }).click();
+  // Au doigt, comme sur un téléphone.
+  {
+    const grip = a.getByRole('button', { name: 'Déplacer ' + p0[0], exact: true });
+    await grip.scrollIntoViewIfNeeded();
+    const g = await grip.boundingBox();
+    const t = await a.locator('.catrow', { hasText: p0[1] }).first().boundingBox();
+    const cdp = await a.context().newCDPSession(a);
+    const x = g.x + g.width / 2;
+    const y0 = g.y + g.height / 2;
+    const y1 = t.y + t.height * 0.75;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
+    for (let k = 1; k <= 10; k++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 + ((y1 - y0) * k) / 10 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
   await a.waitForFunction((n) => document.querySelectorAll('.catrow .name')[1].textContent === n, p0[0]);
   await shot(a, '04c-reorganiser');
   await a.getByRole('button', { name: 'Terminé' }).click();
@@ -145,6 +170,7 @@ try {
   await a.getByLabel('Ajouter à Maison').fill('Changer l’ampoule');
   await a.getByLabel('Ajouter à Maison').press('Enter');
   await a.locator('.section.rem', { hasText: 'Maison' }).getByText('Changer l’ampoule').waitFor();
+  await a.evaluate(() => document.activeElement && document.activeElement.blur());
   await a.getByRole('button', { name: 'Ajouter : Tâche' }).click();
   await a.keyboard.type('Sortir les poubelles');
   await a.keyboard.press('Enter');
@@ -155,6 +181,7 @@ try {
   await shot(a, '07b-rappels');
   await a.getByRole('button', { name: /^Perso \d/ }).click();
   await a.getByRole('heading', { name: 'Mes tâches perso' }).waitFor();
+  await a.evaluate(() => document.activeElement && document.activeElement.blur());
   await a.getByRole('button', { name: 'Ajouter : Tâche' }).click();
   await a.keyboard.type('Rendez-vous chez le dentiste');
   await a.keyboard.press('Enter');
