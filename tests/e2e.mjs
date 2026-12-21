@@ -137,6 +137,20 @@ try {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   }
   await a.waitForFunction((n) => document.querySelectorAll('.catrow .name')[1].textContent === n, p0[0]);
+  // Changer un produit de rayon : le dernier d'un rayon va dans le rayon suivant.
+  const pair = await a.evaluate(() => {
+    for (const g of document.querySelectorAll('.raygrp')) {
+      const nx = g.nextElementSibling;
+      if (!nx || !nx.classList.contains('raygrp') || !g.querySelector('.ray') || !nx.querySelector('.ray')) continue;
+      const rows = g.querySelectorAll('.catrow');
+      const first = nx.querySelector('.catrow');
+      if (rows.length && first) return [rows[rows.length - 1].querySelector('.name').textContent, first.querySelector('.name').textContent, nx.querySelector('.rayn').textContent];
+    }
+    return null;
+  });
+  assert.ok(pair, 'deux rayons voisins');
+  await drag(a.getByRole('button', { name: 'Déplacer ' + pair[0], exact: true }), a.locator('.catrow', { hasText: pair[1] }).first());
+  await a.locator('.raygrp', { hasText: pair[2] }).locator('.catrow', { hasText: pair[0] }).waitFor();
   await shot(a, '04c-reorganiser');
   await a.getByRole('button', { name: 'Terminé' }).click();
 
