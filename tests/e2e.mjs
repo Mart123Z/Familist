@@ -73,16 +73,37 @@ try {
   await a.getByRole('button', { name: 'Enregistrer' }).click();
   await a.getByLabel('Chercher ou ajouter un produit').fill('');
   step('Catalogue : replier un rayon');
-  const before = await a.locator('.catrow').count();
-  const ray = a.locator('button.ray', { hasText: 'Produits frais' });
+  const before = 233; // 232 + la galette
+  await a.waitForFunction((n) => document.querySelectorAll('.catrow').length === n, before);
+  const ray = a.locator('.ray', { hasText: 'Produits frais' }).locator('button.raytog');
   await ray.click();
   assert.equal(await ray.getAttribute('aria-expanded'), 'false');
   assert.ok(await a.locator('.catrow').count() < before, 'le rayon replié cache ses produits');
   await ray.scrollIntoViewIfNeeded();
   await shot(a, '04b-rayon-replie');
   await ray.click();
-  assert.equal(await a.locator('.catrow').count(), before, 'le rayon se déplie');
+  await a.waitForFunction((n) => document.querySelectorAll('.catrow').length === n, before);
   await shot(a, '04-catalogue');
+
+  step('Catalogue : replier un magasin et tout réorganiser');
+  const shopNames = async () => a.locator('.shopbtn h2').allTextContents();
+  const shops0 = await shopNames();
+  await a.locator('.shopbtn', { hasText: 'Super U' }).click();
+  await a.waitForFunction((n) => document.querySelectorAll('.catrow').length < n, before);
+  await a.locator('.shopbtn', { hasText: 'Super U' }).click();
+  await a.waitForFunction((n) => document.querySelectorAll('.catrow').length === n, before);
+  await a.getByRole('button', { name: 'Réorganiser' }).click();
+  await a.getByRole('button', { name: 'Monter le magasin ' + shops0[1] }).click();
+  await a.waitForFunction((n) => document.querySelector('.shopbtn h2').textContent === n, shops0[1]);
+  const rayNames = async () => a.locator('.ray .rayn').allTextContents();
+  const r0 = await rayNames();
+  await a.getByRole('button', { name: 'Descendre le rayon ' + r0[0] }).click();
+  await a.waitForFunction((n) => document.querySelectorAll('.ray .rayn')[1].textContent === n, r0[0]);
+  const p0 = await a.locator('.catrow .name').allTextContents();
+  await a.getByRole('button', { name: 'Descendre ' + p0[0], exact: true }).click();
+  await a.waitForFunction((n) => document.querySelectorAll('.catrow .name')[1].textContent === n, p0[0]);
+  await shot(a, '04c-reorganiser');
+  await a.getByRole('button', { name: 'Terminé' }).click();
 
   step('À acheter : panier, Pas trouvé, Terminer les courses');
   await a.getByRole('button', { name: /À acheter/ }).click();
