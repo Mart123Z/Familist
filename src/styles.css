@@ -652,3 +652,6 @@ body.sort-cats .section.rem > .card { display: none; }
 .suggname b { font-weight: 600; overflow-wrap: anywhere; }
 .suggname span { font-size: 13px; color: var(--muted); }
 .suggname:hover, .dishrow:hover { background: var(--sel-row); }
+/* Menu d'une catégorie (renommer, supprimer). */
+.remh .catmore { margin-left: auto; align-self: center; border: 0; background: none; color: var(--muted); font-size: 14px; letter-spacing: 1px; padding: 4px 6px; font-weight: 800; }
+.btn.soft.danger-text { color: var(--danger); }
