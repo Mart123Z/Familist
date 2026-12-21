@@ -4,7 +4,7 @@ import { useStore, allTasks } from '../lib/store.js';
 import { saveTask, trashTask, addComment, toggleSub } from '../lib/actions.js';
 import { getLists, canEdit } from '../lib/lists.js';
 import { timeAgo } from '../lib/util.js';
-import { Avatar, CheckBtn, PhotoInput, PhotoViewer, Confirm, toast } from '../ui/common.jsx';
+import { Avatar, Name, CheckBtn, PhotoInput, PhotoViewer, Confirm, toast } from '../ui/common.jsx';
 import { Back, Send, Trash } from '../ui/icons.jsx';
 import { useBackClose } from '../lib/back.js';
 
@@ -157,7 +157,7 @@ export function TaskSheet({ task, onClose, embedded }) {
             {comments.map((c, i) => (
               <div class="comment" key={i}>
                 <Avatar name={c.name} color={c.color} av={(s.members.find((m) => m.id === c.by) || {}).av} size="sm" />
-                <div class="bubble"><div class="who">{c.name} · {timeAgo(c.at)}</div><div>{c.text}</div></div>
+                <div class="bubble"><div class="who"><Name p={s.members.find((m) => m.id === c.by)}>{c.name}</Name> · {timeAgo(c.at)}</div><div>{c.text}</div></div>
               </div>
             ))}
             <form class="composer" onSubmit={(e) => {
