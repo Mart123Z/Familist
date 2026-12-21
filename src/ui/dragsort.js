@@ -1,3 +1,5 @@
+import { haptic } from '../lib/haptic.js';
+
 // Glisser-déposer au doigt ou à la souris, avec une poignée (≡).
 // Les lignes d'un même groupe portent data-sortrow="<groupe>" ; la poignée appelle startSort.
 
@@ -51,6 +53,7 @@ export function startSort(e, group, onDrop, collapse) {
   const y0 = e.clientY;
   row.classList.add('dragging');
   document.body.classList.add('sorting');
+  haptic(15); // on « attrape » la ligne
   try { handle.setPointerCapture(e.pointerId); } catch (err) { /* ancien navigateur */ }
 
   const update = () => {
@@ -62,6 +65,8 @@ export function startSort(e, group, onDrop, collapse) {
       if (j < from && c < r.top + r.h / 2) t = Math.min(t, j);
       if (j > from && c > r.top + r.h / 2) t = Math.max(t, j);
     });
+    // Petit tic à chaque nouvelle place (Android ; sur iPhone, seulement en attrapant et en lâchant).
+    if (t !== target && 'vibrate' in navigator) haptic(6);
     target = t;
     // Trait bleu à l'endroit où la ligne va être posée.
     if (t === from) line.style.display = 'none';
@@ -96,7 +101,7 @@ export function startSort(e, group, onDrop, collapse) {
     requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('sort-drop')));
     document.body.classList.remove('sorting');
     if (collapse) document.body.classList.remove(collapse);
-    if (target !== from) onDrop(from, target);
+    if (target !== from) { haptic(20); onDrop(from, target); }
   };
   handle.addEventListener('pointermove', move);
   handle.addEventListener('pointerup', end);
