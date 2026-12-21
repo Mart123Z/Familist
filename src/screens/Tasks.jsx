@@ -248,7 +248,7 @@ export function Tasks({ fabRef, focus, onFocused }) {
   return (
     <div class="lcwrap" style={lc}>
       <div>
-        <h1 class="title lctitle">{listTitle(list)}</h1>
+        <h1 class="title">{listTitle(list)}</h1>
         <div class="sub">{subLine}</div>
       </div>
       <div class="chips hscroll" role="group" aria-label="Listes">
@@ -347,7 +347,7 @@ function EditList({ list, tasks, onClose, onDeleted }) {
         <input id="ln" class="input" value={name} maxLength={40} onInput={(e) => setName(e.target.value)} />
       </form>
       <ColorPick value={color} onPick={setColor} />
-      <p class="note" style="margin:0">{list.family ? 'Liste de la famille : le nom et la couleur changent chez tout le monde.' : 'Liste privée : vous seul la voyez.'}</p>
+      <p class="note" style="margin:0">{list.family ? 'Liste de la famille : le nom et la pastille changent chez tout le monde.' : 'Liste privée : vous seul la voyez.'}</p>
       {!isDefaultList(list) && <button type="button" class="btn red" onClick={() => setDel(true)}>Supprimer la liste</button>}
       {del && (
         <Confirm text={`Supprimer la liste « ${list.name} » et ses ${plural(tasks.length, 'tâche')} ?`} onNo={() => setDel(false)}
