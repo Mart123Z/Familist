@@ -245,6 +245,27 @@ export const clearBoard = (ids) => {
 
 export const setMenu = (date, key, text) => quiet(setDoc(fdoc('menus', date), { [key]: text.trim() }, { merge: true }));
 
+/* ---------- Plats (repas avec ingrédients et recette, partagés avec la famille) ---------- */
+
+/** Crée (id vide) ou modifie un plat. Renvoie son id. */
+export function saveDish(id, { n, ing, r, p }) {
+  const data = {
+    n: n.trim().slice(0, 120),
+    ing: ing.map((x) => x.trim().slice(0, 200)).filter(Boolean).slice(0, 100),
+    r: (r || '').trim().slice(0, 10000),
+    p: p > 0 ? Math.min(99, Math.round(p)) : null,
+    up: now()
+  };
+  if (id) {
+    quiet(updateDoc(fdoc('dishes', id), data));
+    return id;
+  }
+  const ref = doc(fcol('dishes'));
+  quiet(setDoc(ref, { ...data, by: uid(), at: now() }));
+  return ref.id;
+}
+export const delDish = (id) => quiet(deleteDoc(fdoc('dishes', id)));
+
 /* ---------- Listes de tâches ---------- */
 
 export async function addList(name, family, color) {

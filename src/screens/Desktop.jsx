@@ -14,7 +14,7 @@ import { Tasks } from './Tasks.jsx';
 import { Family } from './Family.jsx';
 import { Board } from './Board.jsx';
 
-const TABS = [['courses', 'Courses'], ['menus', 'Menus'], ['tasks', 'Tâches'], ['board', 'Tableau'], ['family', 'Famille']];
+const TABS = [['courses', 'Courses'], ['menus', 'Repas'], ['tasks', 'Tâches'], ['board', 'Tableau'], ['family', 'Famille']];
 const typing = (el) => el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
 
 export function DesktopMain({ onJoin }) {
@@ -51,7 +51,7 @@ export function DesktopMain({ onJoin }) {
     <>
       <DeskHead title={title} />
       <div class="empty" style="max-width:560px">
-        Les courses, les menus et le tableau se partagent avec la famille.<br />
+        Les courses, les repas et le tableau se partagent avec la famille.<br />
         <button type="button" class="btn" style="margin-top:14px" onClick={onJoin}>Rejoindre ou créer une famille</button>
       </div>
     </>
@@ -83,7 +83,7 @@ export function DesktopMain({ onJoin }) {
           {query ? <SearchResults query={query} onTask={(t) => { setFocus(t); go('tasks'); }} onMenus={() => go('menus')} /> : (
             <>
               {tab === 'courses' && (hasFamily ? <Courses fabRef={fab} /> : noFamily('Courses'))}
-              {tab === 'menus' && (hasFamily ? <Menus /> : noFamily('Menus'))}
+              {tab === 'menus' && (hasFamily ? <Menus /> : noFamily('Repas'))}
               {tab === 'tasks' && <Tasks fabRef={fab} focus={focus} onFocused={() => setFocus(null)} />}
               {tab === 'board' && (hasFamily ? <Board /> : noFamily('Tableau'))}
               {tab === 'family' && <Family onJoin={onJoin} />}

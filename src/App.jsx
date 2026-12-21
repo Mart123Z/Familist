@@ -16,7 +16,7 @@ import { InstallBanner } from './ui/InstallBanner.jsx';
 import { useDesktop } from './ui/desk.jsx';
 import { DesktopMain } from './screens/Desktop.jsx';
 
-const TABS = [['courses', 'Courses'], ['menus', 'Menus'], ['tasks', 'Tâches'], ['board', 'Tableau'], ['family', 'Famille']];
+const TABS = [['courses', 'Courses'], ['menus', 'Repas'], ['tasks', 'Tâches'], ['board', 'Tableau'], ['family', 'Famille']];
 
 function useTheme(theme) {
   useEffect(() => {
@@ -87,7 +87,7 @@ function Main({ onJoin }) {
 
   const noFamily = (
     <div class="empty">
-      Les courses, les menus et le tableau se partagent avec la famille.<br />
+      Les courses, les repas et le tableau se partagent avec la famille.<br />
       <button type="button" class="btn" style="margin-top:14px" onClick={onJoin}>Rejoindre ou créer une famille</button>
     </div>
   );
@@ -98,7 +98,7 @@ function Main({ onJoin }) {
         {s.error && <div class="banner" role="alert">{s.error}</div>}
         <InstallBanner />
         {tab === 'courses' && (hasFamily ? <Courses fabRef={fab} /> : <><h1 class="title">Courses</h1>{noFamily}</>)}
-        {tab === 'menus' && (hasFamily ? <Menus /> : <><h1 class="title">Menus</h1>{noFamily}</>)}
+        {tab === 'menus' && (hasFamily ? <Menus /> : <><h1 class="title">Repas</h1>{noFamily}</>)}
         {tab === 'tasks' && <Tasks fabRef={fab} />}
         {tab === 'board' && (hasFamily ? <Board /> : <><h1 class="title">Tableau</h1>{noFamily}</>)}
         {tab === 'family' && <Family onJoin={onJoin} />}

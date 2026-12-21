@@ -168,7 +168,7 @@ try {
   await a.getByText('Reporté').waitFor();
 
   step('Menus');
-  await a.getByRole('navigation').getByRole('button', { name: 'Menus' }).click();
+  await a.getByRole('navigation').getByRole('button', { name: 'Repas' }).click();
   await a.locator('.wkr.today .wkc').first().click();
   await a.getByLabel('Au menu').fill('Poulet rôti');
   await a.getByRole('button', { name: 'Enregistrer' }).click();
@@ -181,6 +181,31 @@ try {
   const box = await a.locator('.wkr').last().boundingBox();
   assert.ok(box.y + box.height <= 844 - 70, 'dimanche visible sans défiler : ' + (box.y + box.height));
   await shot(a, '06-menus');
+
+  step('Repas : un plat avec ses ingrédients, proposé en écrivant le menu');
+  await a.getByRole('button', { name: /^Plats · / }).click();
+  await a.getByRole('button', { name: '+ Nouveau plat' }).click();
+  await a.getByLabel('Nom du plat').fill('Lasagnes de Mamie');
+  await a.getByLabel('Ingrédients, un par ligne').fill('500 g de bœuf haché\n12 feuilles de lasagne');
+  await a.getByLabel('Recette (facultatif)').fill('Monter les couches puis 40 min au four.');
+  await a.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+  await a.getByRole('dialog').getByText('12 feuilles de lasagne').waitFor();
+  await a.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+  await a.locator('.dishrow', { hasText: 'Lasagnes de Mamie' }).waitFor();
+  await shot(a, '06b-plats');
+  await a.getByRole('button', { name: 'Semaine', exact: true }).click();
+  await a.locator('.wkr').first().locator('.wkc').first().click();
+  await a.getByLabel('Au menu').fill('lasa');
+  await a.locator('.sugg', { hasText: 'Lasagnes de Mamie' }).waitFor();
+  await shot(a, '06c-recherche');
+  await a.getByRole('button', { name: 'Ingrédients et recette : Lasagnes de Mamie' }).click();
+  await a.getByRole('dialog').getByText('500 g de bœuf haché').waitFor();
+  await a.getByRole('button', { name: '‹ Retour au repas' }).click();
+  await a.locator('.suggname', { hasText: 'Lasagnes de Mamie' }).click();
+  await assert.equal(await a.getByLabel('Au menu').inputValue(), 'Lasagnes de Mamie');
+  await a.getByRole('button', { name: 'Ingrédients et recette : Lasagnes de Mamie' }).waitFor();
+  await a.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+  await a.locator('.wkr', { hasText: 'Lasagnes de Mamie' }).waitFor();
 
   step('Tâches : famille, perso partagée');
   await a.getByRole('navigation').getByRole('button', { name: 'Tâches' }).click();

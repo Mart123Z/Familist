@@ -16,6 +16,7 @@ const initial = () => ({
   items: [],
   shops: [],
   menus: {},
+  dishes: [],
   myTasks: [],
   famTasks: [],
   board: [],
@@ -64,7 +65,7 @@ function subFamily(fid) {
   if (fid === famId) return;
   stop(unsubFam);
   famId = fid;
-  setState({ family: null, member: null, members: [], items: [], shops: [], menus: {}, famTasks: [], board: [], familyReady: !fid });
+  setState({ family: null, member: null, members: [], items: [], shops: [], menus: {}, dishes: [], famTasks: [], board: [], familyReady: !fid });
   if (!fid) return;
   const uid = state.user.uid;
   const f = (p) => collection(db, 'families', fid, p);
@@ -110,6 +111,10 @@ function attachFamilyData(fid, f, onErr, fromSnap) {
     s.docs.forEach((d) => { menus[d.id] = d.data(); });
     setState({ menus });
   }, onErr));
+  // Plats de la famille (nom, ingrédients, recette), triés par nom.
+  unsubFam.push(onSnapshot(f('dishes'), (s) => setState({
+    dishes: fromSnap(s).sort((a, b) => (a.n || '').localeCompare(b.n || '', 'fr', { sensitivity: 'base' }))
+  }), onErr));
   unsubFam.push(onSnapshot(f('board'), meta, (s) => {
     markPending('board', s.metadata.hasPendingWrites);
     setState({ board: fromSnap(s).sort((a, b) => (a.z || 0) - (b.z || 0)) });
