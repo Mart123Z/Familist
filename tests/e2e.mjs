@@ -268,7 +268,7 @@ try {
     await cdp.detach();
   }
   await a.getByRole('button', { name: /^Perso \d/ }).click();
-  await a.getByRole('heading', { name: 'Mes tâches perso' }).waitFor();
+  await a.getByRole('heading', { name: 'Perso', level: 1 }).waitFor();
   await fabTask(a);
   await a.keyboard.type('Rendez-vous chez le dentiste');
   await a.keyboard.press('Enter');
@@ -290,7 +290,7 @@ try {
   await a.getByLabel('Nom de la liste').fill('Boulot');
   await a.getByRole('radio', { name: 'Vert' }).click();
   await a.getByRole('button', { name: 'Enregistrer' }).click();
-  await a.getByRole('heading', { name: 'Mes tâches boulot' }).waitFor();
+  await a.getByRole('heading', { name: 'Boulot', level: 1 }).waitFor();
   await a.waitForFunction(() => [...document.querySelectorAll('.chip')].some((c) => c.textContent.includes('Boulot') && getComputedStyle(c.querySelector('.ldot')).backgroundColor === 'rgb(52, 199, 89)'));
   // Le bandeau des listes garde sa hauteur même quand la page déborde (bug vu sur Android).
   for (let k = 0; k < 14; k++) { await a.getByLabel('Nouvelle tâche').fill('Tâche longue ' + k); await a.getByLabel('Nouvelle tâche').press('Enter'); }
@@ -427,6 +427,37 @@ try {
   await a.mouse.move(ib.x - 10, ib.y + ib.height / 2); await a.mouse.down();
   await a.mouse.move(ib.x + ib.width + 10, ib.y + ib.height / 2, { steps: 16 }); await a.mouse.up();
   await a.waitForFunction(() => !document.querySelector('.binks path[data-ink]:not(.hl)'));
+
+  step('Tableau : pincer pour zoomer sans limite, place prise, réinitialiser');
+  await a.getByRole('button', { name: 'Main' }).click();
+  {
+    const cdp = await a.context().newCDPSession(a);
+    const v = await a.locator('.bview').boundingBox();
+    const cx = v.x + v.width / 2, cy = v.y + v.height / 2;
+    const pinchTo = async (d0, d1) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: cx - d0, y: cy, id: 1 }, { x: cx + d0, y: cy, id: 2 }] });
+      for (let k = 1; k <= 10; k++) {
+        const d = d0 + ((d1 - d0) * k) / 10;
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: cx - d, y: cy, id: 1 }, { x: cx + d, y: cy, id: 2 }] });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const pct = async () => parseInt(await a.locator('.bzoom span').textContent(), 10);
+    await pinchTo(20, 150);
+    await pinchTo(20, 150);
+    if (!(await pct() > 300)) throw new Error('Le pincement n’agrandit pas assez : ' + (await pct()) + ' %');
+    await pinchTo(150, 15);
+    await pinchTo(150, 15);
+    if (!(await pct() < 20)) throw new Error('Le pincement ne rétrécit pas assez : ' + (await pct()) + ' %');
+    await cdp.detach();
+  }
+  await a.getByRole('button', { name: 'Tout voir' }).click();
+  await a.locator('.bstats', { hasText: /objets? ·/ }).waitFor();
+  await shot(a, '11b-tableau-zoom');
+  await a.locator('.bstats').getByRole('button', { name: 'Réinitialiser' }).click();
+  await a.getByRole('dialog').getByRole('button', { name: 'Tout effacer' }).click();
+  await a.waitForFunction(() => !document.querySelector('.bitem, .binks path[data-ink]'));
+  await b.locator('.bitem').first().waitFor({ state: 'detached' });
   await b.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
   await a.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
 

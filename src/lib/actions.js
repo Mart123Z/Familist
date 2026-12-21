@@ -232,6 +232,14 @@ export const addBoard = (data) => {
 };
 export const setBoard = (id, patch) => quiet(updateDoc(fdoc('board', id), patch));
 export const delBoard = (id) => quiet(deleteDoc(fdoc('board', id)));
+/** Efface tout le tableau (par paquets de 450). */
+export const clearBoard = (ids) => {
+  for (let i = 0; i < ids.length; i += 450) {
+    const b = writeBatch(db);
+    ids.slice(i, i + 450).forEach((id) => b.delete(fdoc('board', id)));
+    quiet(b.commit());
+  }
+};
 
 /* ---------- Menus ---------- */
 

@@ -12,7 +12,7 @@ export const isDefaultList = (l) => ['fam', 'perso', 'pro'].includes(l.id);
 export function listTitle(l) {
   if (!l) return 'Tâches';
   if (l.family) return l.id === 'fam' && l.name === 'Famille' ? 'Tâches de la famille' : l.name;
-  return 'Mes tâches ' + l.name.charAt(0).toLowerCase() + l.name.slice(1);
+  return l.name;
 }
 
 /** Les tâches qui apparaissent dans une liste (les tâches partagées vont dans la première liste famille). */

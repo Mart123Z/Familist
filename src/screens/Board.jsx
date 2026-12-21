@@ -1,13 +1,19 @@
 // Tableau blanc de la famille : post-it, formes et dessin (au stylet ou au doigt).
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { usePref } from '../ui/common.jsx';
+import { usePref, Confirm, toast } from '../ui/common.jsx';
 import { useStore } from '../lib/store.js';
-import { addBoard, setBoard, delBoard } from '../lib/actions.js';
+import { addBoard, setBoard, delBoard, clearBoard } from '../lib/actions.js';
 import { useDesktop, DeskHead } from '../ui/desk.jsx';
 import { Trash } from '../ui/icons.jsx';
 
-const W = 2400;
-const H = 1800;
+// Zoom : de très loin à très près (le tableau n'a pas de bords).
+const MIN_S = 0.05;
+const MAX_S = 12;
+const clampS = (v) => Math.min(MAX_S, Math.max(MIN_S, v));
+// Au-delà, le tableau devient lourd à synchroniser : on propose de le réinitialiser.
+const HEAVY_BYTES = 1500 * 1024;
+const HEAVY_COUNT = 1500;
+const fmtSize = (b) => (b < 1024 * 1024 ? Math.max(1, Math.round(b / 1024)) + ' Ko' : (b / 1024 / 1024).toFixed(1).replace('.', ',') + ' Mo');
 export const NOTE_COLORS = [['#FFE066', 'Jaune'], ['#FFB3C7', 'Rose'], ['#B8F2B0', 'Vert'], ['#A8D8FF', 'Bleu'], ['#FFC98B', 'Orange'], ['#D9C2FF', 'Violet']];
 export const INK_COLORS = [['#1d1d1f', 'Noir'], ['#2457FF', 'Bleu'], ['#FF3B30', 'Rouge'], ['#1E9E4A', 'Vert'], ['#FF9500', 'Orange'], ['#AF52DE', 'Violet']];
 export const HL_COLORS = [['#FFE600', 'Jaune fluo'], ['#7CFF6B', 'Vert fluo'], ['#FF7AD9', 'Rose fluo'], ['#5CD6FF', 'Bleu fluo']];
@@ -62,7 +68,15 @@ export function Board() {
   const [edit, setEdit] = useState(null);
   const [drag, setDrag] = useState(null); // { id, x, y, w, h } pendant un déplacement
   const [live, setLive] = useState(null); // trait en cours : { d, c, hl } ou { d, lasso }
-  const [scale, setScale] = useState(1);
+  // Vue : point du tableau (0,0) affiché en (x, y), à l'échelle s.
+  const [cam, setCamState] = useState({ x: 0, y: 0, s: 1 });
+  const camRef = useRef(cam);
+  const setCam = (c) => { camRef.current = c; setCamState(c); };
+  const scale = cam.s;
+  const touches = useRef(new Map()); // doigts posés sur le tableau
+  const pinch = useRef(null); // pincement en cours
+  const pinched = useRef(false); // le geste en cours a tourné au pincement
+  const [reset, setReset] = useState(false);
   const [shapeMenu, setShapeMenu] = useState(false);
   const view = useRef();
   const board = useRef();
@@ -73,20 +87,84 @@ export function Board() {
 
   // Coordonnées du tableau à partir d'un événement.
   const at = (e) => {
-    const r = board.current.getBoundingClientRect();
-    return { x: Math.round((e.clientX - r.left) / scale), y: Math.round((e.clientY - r.top) / scale) };
+    const r = view.current.getBoundingClientRect(), c = camRef.current;
+    return { x: Math.round((e.clientX - r.left - c.x) / c.s), y: Math.round((e.clientY - r.top - c.y) / c.s) };
   };
   // Centre de la partie visible, pour poser un nouvel élément.
   const center = () => {
-    const v = view.current;
-    return { x: Math.round((v.scrollLeft + v.clientWidth / 2) / scale), y: Math.round((v.scrollTop + v.clientHeight / 2) / scale) };
+    const v = view.current, c = camRef.current;
+    return { x: Math.round((v.clientWidth / 2 - c.x) / c.s), y: Math.round((v.clientHeight / 2 - c.y) / c.s) };
   };
 
   useEffect(() => { if (sel && !s.board.some((x) => x.id === sel)) setSel(null); }, [s.board]);
-  // Au premier affichage, on centre un peu la vue.
+  // Au premier affichage, on centre la vue sur le point (900, 600) du tableau.
   useEffect(() => {
     const v = view.current;
-    if (v) requestAnimationFrame(() => { v.scrollLeft = Math.max(0, (W - v.clientWidth) / 2 - 300); v.scrollTop = Math.max(0, (H - v.clientHeight) / 2 - 300); });
+    if (v) setCam({ x: v.clientWidth / 2 - 900, y: v.clientHeight / 2 - 600, s: 1 });
+  }, []);
+
+  // Zoom autour d'un point de l'écran (px, py relatifs à la vue).
+  const zoomAt = (ns, px, py, from = camRef.current) => {
+    ns = clampS(ns);
+    const bx = (px - from.x) / from.s, by = (py - from.y) / from.s;
+    setCam({ s: ns, x: px - bx * ns, y: py - by * ns });
+  };
+
+  // Pincer à deux doigts pour zoomer (et déplacer), molette ou pavé tactile sur ordinateur.
+  useEffect(() => {
+    const v = view.current;
+    if (!v) return undefined;
+    const rel = (e) => { const r = v.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const startPinch = () => {
+      const [a, b] = [...touches.current.values()];
+      pinch.current = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, cam: camRef.current };
+      pinched.current = true;
+      setLive(null); setRingLive(null); setDrag(null); setMultiOff(null);
+    };
+    const down = (e) => {
+      if (e.pointerType !== 'touch') return;
+      touches.current.set(e.pointerId, rel(e));
+      if (touches.current.size === 2) startPinch();
+    };
+    const move = (e) => {
+      if (!touches.current.has(e.pointerId)) return;
+      touches.current.set(e.pointerId, rel(e));
+      const p = pinch.current;
+      if (!p || touches.current.size < 2) return;
+      const [a, b] = [...touches.current.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const ns = clampS(p.cam.s * d / p.d);
+      const bx = (p.m.x - p.cam.x) / p.cam.s, by = (p.m.y - p.cam.y) / p.cam.s;
+      setCam({ s: ns, x: m.x - bx * ns, y: m.y - by * ns });
+    };
+    const up = (e) => {
+      if (!touches.current.delete(e.pointerId)) return;
+      if (touches.current.size < 2) pinch.current = null;
+      if (touches.current.size === 0) setTimeout(() => { if (!touches.current.size) pinched.current = false; }, 0);
+    };
+    const wheel = (e) => {
+      e.preventDefault();
+      const p = rel(e), c = camRef.current;
+      if (e.ctrlKey || e.metaKey) zoomAt(c.s * Math.exp(-e.deltaY * 0.01), p.x, p.y);
+      else setCam({ ...c, x: c.x - e.deltaX, y: c.y - e.deltaY });
+    };
+    const noGesture = (e) => e.preventDefault(); // Safari : pas de zoom de la page
+    v.addEventListener('pointerdown', down, true);
+    v.addEventListener('pointermove', move, true);
+    v.addEventListener('pointerup', up, true);
+    v.addEventListener('pointercancel', up, true);
+    v.addEventListener('wheel', wheel, { passive: false });
+    v.addEventListener('gesturestart', noGesture);
+    v.addEventListener('gesturechange', noGesture);
+    return () => {
+      v.removeEventListener('pointerdown', down, true);
+      v.removeEventListener('pointermove', move, true);
+      v.removeEventListener('pointerup', up, true);
+      v.removeEventListener('pointercancel', up, true);
+      v.removeEventListener('wheel', wheel);
+      v.removeEventListener('gesturestart', noGesture);
+      v.removeEventListener('gesturechange', noGesture);
+    };
   }, []);
 
   const addNote = () => {
@@ -109,15 +187,18 @@ export function Board() {
     });
   };
   // Suit un geste sur le tableau jusqu'au lâcher.
+  // Si un deuxième doigt se pose (pincement), le geste est abandonné.
   const follow = (e, onMove, onUp) => {
-    const el = board.current;
-    el.setPointerCapture(e.pointerId);
-    const mv = (ev) => onMove(ev);
+    const el = view.current;
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* déjà relâché */ }
+    const id = e.pointerId;
+    const mv = (ev) => { if (ev.pointerId === id && !pinched.current) onMove(ev); };
     const up = (ev) => {
+      if (ev.pointerId !== id) return;
       el.removeEventListener('pointermove', mv);
       el.removeEventListener('pointerup', up);
       el.removeEventListener('pointercancel', up);
-      if (onUp) onUp(ev);
+      if (onUp && !pinched.current) onUp(ev);
     };
     el.addEventListener('pointermove', mv);
     el.addEventListener('pointerup', up);
@@ -125,10 +206,14 @@ export function Board() {
   };
   // Écrire : au stylet ou à la souris ; au doigt seulement si l'interrupteur est activé.
   const canWrite = (e) => e.pointerType !== 'touch' || finger;
-  const pan = (e) => {
-    const v = view.current;
-    const sx = e.clientX, sy = e.clientY, l0 = v.scrollLeft, t0 = v.scrollTop;
-    follow(e, (ev) => { v.scrollLeft = l0 - (ev.clientX - sx); v.scrollTop = t0 - (ev.clientY - sy); });
+  const pan = (e, onTap) => {
+    const sx = e.clientX, sy = e.clientY, c0 = camRef.current;
+    let moved = false;
+    follow(e, (ev) => {
+      if (!moved && Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 4) return;
+      moved = true;
+      setCam({ ...c0, x: c0.x + ev.clientX - sx, y: c0.y + ev.clientY - sy });
+    }, () => { if (!moved && onTap) onTap(); });
   };
   const stroke = (e, hl) => {
     setSel(null); setEdit(null); setMulti([]);
@@ -201,7 +286,11 @@ export function Board() {
     }
     // Outil Main : le stylet dessine quand même, le doigt fait défiler.
     if (e.pointerType === 'pen') { e.preventDefault(); stroke(e, false); return; }
-    if (e.target === board.current || e.target.classList.contains('bgrid')) { setSel(null); setEdit(null); setMulti([]); }
+    // Sur le fond : on fait glisser la vue ; une simple touche désélectionne.
+    if (e.target === view.current || e.target === board.current || e.target.classList.contains('bgrid') || e.target.classList.contains('binks')) {
+      e.preventDefault();
+      pan(e, () => { setSel(null); setEdit(null); setMulti([]); });
+    }
   };
 
   // Déplacer d'un coup tout ce que le lasso a choisi.
@@ -235,19 +324,21 @@ export function Board() {
     let moved = false;
     let cur = { id: it.id, ...o };
     const mv = (ev) => {
+      if (pinched.current) return;
       const p = at(ev);
       const dx = p.x - p0.x, dy = p.y - p0.y;
       if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return;
       moved = true;
       cur = mode === 'resize'
         ? { id: it.id, x: o.x, y: o.y, w: Math.max(50, o.w + dx), h: Math.max(it.s === 'line' ? 10 : 50, o.h + dy) }
-        : { id: it.id, x: Math.min(W - 40, Math.max(0, o.x + dx)), y: Math.min(H - 40, Math.max(0, o.y + dy)), w: o.w, h: o.h };
+        : { id: it.id, x: o.x + dx, y: o.y + dy, w: o.w, h: o.h };
       setDrag(cur);
     };
     const up = () => {
       el.removeEventListener('pointermove', mv);
       el.removeEventListener('pointerup', up);
       el.removeEventListener('pointercancel', up);
+      if (pinched.current) { setDrag(null); return; }
       if (moved) setBoard(it.id, { x: cur.x, y: cur.y, w: cur.w, h: cur.h, z: (it.z || 0) >= topZ() - 1 ? it.z : topZ() });
       else if (mode === 'move' && wasSel && it.k === 'note') setEdit(it.id);
       setDrag(null);
@@ -257,13 +348,21 @@ export function Board() {
     el.addEventListener('pointercancel', up);
   };
 
-  const zoom = (f) => {
+  const zoom = (f) => { const v = view.current; zoomAt(camRef.current.s * f, v.clientWidth / 2, v.clientHeight / 2); };
+  // Tout voir : cadre la vue sur l'ensemble des éléments.
+  const fit = () => {
     const v = view.current;
-    const c = center();
-    const ns = Math.min(2, Math.max(0.4, Math.round(scale * f * 10) / 10));
-    setScale(ns);
-    requestAnimationFrame(() => { v.scrollLeft = c.x * ns - v.clientWidth / 2; v.scrollTop = c.y * ns - v.clientHeight / 2; });
+    const bs = s.board.map(bbox).filter(Boolean);
+    if (!bs.length) { setCam({ x: v.clientWidth / 2 - 900, y: v.clientHeight / 2 - 600, s: 1 }); return; }
+    const x1 = Math.min(...bs.map((b) => b.x)), y1 = Math.min(...bs.map((b) => b.y));
+    const x2 = Math.max(...bs.map((b) => b.x + b.w)), y2 = Math.max(...bs.map((b) => b.y + b.h));
+    const ns = clampS(Math.min(2, (v.clientWidth - 40) / Math.max(1, x2 - x1), (v.clientHeight - 40) / Math.max(1, y2 - y1)));
+    setCam({ s: ns, x: v.clientWidth / 2 - ((x1 + x2) / 2) * ns, y: v.clientHeight / 2 - ((y1 + y2) / 2) * ns });
   };
+  // Place prise par le tableau (taille des données synchronisées).
+  const bytes = s.board.reduce((n, x) => n + JSON.stringify(x).length, 0);
+  const heavy = bytes > HEAVY_BYTES || s.board.length > HEAVY_COUNT;
+  const inks = s.board.filter((x) => x.k === 'ink').length;
 
   const isHl = (selItem && selItem.hl) || (!selItem && tool === 'hl');
   const palette = selItem && selItem.k === 'note' ? NOTE_COLORS : isHl ? HL_COLORS : INK_COLORS;
@@ -339,6 +438,9 @@ export function Board() {
         <button type="button" aria-label="Dézoomer" onClick={() => zoom(1 / 1.25)}>−</button>
         <span>{Math.round(scale * 100)} %</span>
         <button type="button" aria-label="Zoomer" onClick={() => zoom(1.25)}>+</button>
+        <button type="button" class="bfit" aria-label="Tout voir" title="Tout voir" onClick={fit}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+        </button>
       </div>
     </div>
   );
@@ -346,12 +448,19 @@ export function Board() {
   return (
     <>
       {desk ? <DeskHead title="Tableau" sub="Post-it, formes et dessins de la famille" /> : <h1 class="title">Tableau</h1>}
+      <div class={'bstats' + (heavy ? ' heavy' : '')}>
+        <span>{inks} trait{inks > 1 ? 's' : ''} · {s.board.length - inks} objet{s.board.length - inks > 1 ? 's' : ''} · {fmtSize(bytes)}{heavy ? ' : le tableau devient lourd' : ''}</span>
+        {s.board.length > 0 && <button type="button" class="link danger-text" onClick={() => setReset(true)}>Réinitialiser</button>}
+      </div>
+      {reset && (
+        <Confirm text={`Effacer tout le tableau (${s.board.length} élément${s.board.length > 1 ? 's' : ''}) pour toute la famille ? On ne pourra pas le récupérer.`} action="Tout effacer"
+          onNo={() => setReset(false)} onYes={() => { setReset(false); setSel(null); setEdit(null); setMulti([]); clearBoard(s.board.map((x) => x.id)); toast('Tableau réinitialisé'); }} />
+      )}
       {toolbar}
-      <div class={'bview tool-' + tool} ref={view}>
-        <div class="bsize" style={{ width: W * scale + 'px', height: H * scale + 'px' }}>
-          <div class="board" ref={board} style={{ width: W + 'px', height: H + 'px', transform: `scale(${scale})` }} onPointerDown={onBoardDown}>
-            <div class="bgrid" />
-            <svg class="binks" width={W} height={H}>
+      <div class={'bview tool-' + tool} ref={view} onPointerDown={onBoardDown}
+        style={{ backgroundSize: 28 * cam.s + 'px ' + 28 * cam.s + 'px', backgroundPosition: cam.x + 'px ' + cam.y + 'px', '--dot': Math.max(0.6, Math.min(1.6, 1.2 * cam.s)) + 'px' }}>
+          <div class="board" ref={board} style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.s})` }}>
+            <svg class="binks" width="1" height="1">
               {items.filter((x) => x.k === 'ink').map((x) => (
                 <path key={x.id} data-ink={x.id} d={x.d} stroke={x.c} stroke-width={x.sw || 4} fill="none" stroke-linecap={x.hl ? 'butt' : 'round'} stroke-linejoin="round"
                   class={(sel === x.id || multi.includes(x.id) ? 'sel' : '') + (x.hl ? ' hl' : '')}
@@ -384,12 +493,11 @@ export function Board() {
               }} onPointerDown={moveMulti} />
             )}
           </div>
-        </div>
       </div>
       <p class="note" style="margin:0">{({
         pen: 'Écrivez au stylet ou à la souris.', hl: 'Surlignez au stylet ou à la souris.', ring: 'Faites glisser pour entourer.',
         eraser: 'Passez sur un trait pour l’effacer.', lasso: 'Entourez des éléments pour les choisir, puis faites glisser le cadre pour les déplacer.'
-      })[tool] || 'Touchez un élément pour le choisir, faites-le glisser pour le déplacer. Le stylet écrit directement.'}{touchDevice && !finger && tool !== 'select' && tool !== 'lasso' ? ' Au doigt, vous faites défiler : activez « Écrire au doigt » pour écrire.' : ''}</p>
+      })[tool] || 'Touchez un élément pour le choisir, faites-le glisser pour le déplacer. Pincez à deux doigts pour zoomer. Le stylet écrit directement.'}{touchDevice && !finger && tool !== 'select' && tool !== 'lasso' ? ' Au doigt, vous faites défiler : activez « Écrire au doigt » pour écrire.' : ''}</p>
     </>
   );
 }
