@@ -1,7 +1,7 @@
 // État partagé de l'application : compte, famille et données synchronisées en direct.
 import { useEffect, useState } from 'preact/hooks';
 import { onAuthStateChanged } from 'firebase/auth';
-import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { auth, db, configured } from './firebase.js';
 
 const initial = () => ({
@@ -79,7 +79,19 @@ function subFamily(fid) {
     const first = !state.member;
     setState({ member: { id: s.id, ...s.data() }, familyReady: true });
     if (first) attachFamilyData(fid, f, onErr, fromSnap);
+    syncAvatar();
   }, (e) => { setState({ member: null, familyReady: true }); onErr(e); }));
+}
+
+// La photo / l'emoji / les lettres du profil sont recopiés dans la fiche « membre »
+// de la famille : c'est elle que lisent les autres membres.
+function syncAvatar() {
+  const p = state.profile, m = state.member, fid = p && p.familyId;
+  if (!p || !m || !fid || m.id !== (state.user && state.user.uid)) return;
+  const av = p.av || '';
+  if ((m.av || '') !== av || (p.name && m.name !== p.name)) {
+    updateDoc(doc(db, 'families', fid, 'members', m.id), { av, name: p.name || m.name }).catch(() => {});
+  }
 }
 
 function attachFamilyData(fid, f, onErr, fromSnap) {
@@ -128,6 +140,7 @@ export function startStore() {
       const profile = s.exists() ? s.data() : null;
       if (!profile && s.metadata.fromCache) return;
       setState({ profile, profileReady: true });
+      syncAvatar();
       subFamily(profile && profile.familyId ? profile.familyId : null);
     }, (e) => setState({ profileReady: true, error: errMsg(e) })));
     unsubUser.push(onSnapshot(query(collection(db, 'tasks'), where('owner', '==', user.uid)), { includeMetadataChanges: true }, (s) => {

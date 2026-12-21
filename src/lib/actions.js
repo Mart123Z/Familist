@@ -110,7 +110,7 @@ export async function createFamily({ code, color }) {
   const me = getState().profile;
   const id = doc(collection(db, 'families')).id;
   await setDoc(doc(db, 'families', id), { admin: uid(), code: c, lists: DEFAULT_FAMILY_LISTS, createdAt: now() });
-  await setDoc(doc(db, 'families', id, 'members', uid()), { name: me.name, color, role: 'admin', joinedAt: now() });
+  await setDoc(doc(db, 'families', id, 'members', uid()), { name: me.name, color, role: 'admin', joinedAt: now(), ...(me.av ? { av: me.av } : {}) });
   await setDoc(doc(db, 'codes', c), { familyId: id });
   const { shops, items } = seedCatalog();
   const all = [...shops.map((x) => ['shops', x]), ...items.map((x) => ['items', x])];
@@ -128,7 +128,7 @@ export async function joinFamily({ code, color }) {
   if (!s.exists()) throw new Error('Code inconnu. Vérifiez-le auprès de la personne qui a créé l’espace famille.');
   const id = s.data().familyId;
   const me = getState().profile;
-  await setDoc(doc(db, 'families', id, 'members', uid()), { name: me.name, color, role: 'member', joinedAt: now(), code: c });
+  await setDoc(doc(db, 'families', id, 'members', uid()), { name: me.name, color, role: 'member', joinedAt: now(), code: c, ...(me.av ? { av: me.av } : {}) });
   // Une fois membre, on voit les couleurs des autres : on évite les doublons.
   const taken = (await getDocs(collection(db, 'families', id, 'members'))).docs.filter((d) => d.id !== uid()).map((d) => d.data().color);
   let final = color;

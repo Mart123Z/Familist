@@ -306,6 +306,8 @@ try {
   await a.locator('.sheet .avatar.pic img').waitFor();
   await a.getByRole('button', { name: 'Enregistrer' }).click();
   await a.locator('.row', { hasText: 'Alice' }).locator('.avatar.pic img').waitFor();
+  // Bob voit aussi la photo d'Alice.
+  await b.locator('.row', { hasText: 'Alice' }).locator('.avatar.pic img').waitFor();
   await shot(a, '09-famille');
 
   step('Tableau blanc : post-it, forme, dessin, gomme');
