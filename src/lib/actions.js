@@ -299,6 +299,7 @@ export function saveTask(task, list) {
   return quiet(updateDoc(doc(db, 'tasks', id), data));
 }
 
+export const patchTask = (t, patch) => quiet(updateDoc(doc(db, 'tasks', t.id), patch));
 export const toggleTask = (t) => quiet(updateDoc(doc(db, 'tasks', t.id), { done: !t.done, doneAt: t.done ? deleteField() : now() }));
 export const toggleSub = (t, i) => quiet(updateDoc(doc(db, 'tasks', t.id), { subs: t.subs.map((x, k) => (k === i ? { ...x, done: !x.done } : x)) }));
 export const deleteTask = (t) => quiet(deleteDoc(doc(db, 'tasks', t.id)));
