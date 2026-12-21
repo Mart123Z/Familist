@@ -204,7 +204,11 @@ try {
   await a.getByRole('radio', { name: 'Vert' }).click();
   await a.getByRole('button', { name: 'Enregistrer' }).click();
   await a.getByRole('heading', { name: 'Mes tâches boulot' }).waitFor();
-  await a.waitForFunction(() => getComputedStyle(document.querySelector('.lctitle')).color === 'rgb(52, 199, 89)');
+  await a.waitForFunction(() => [...document.querySelectorAll('.chip')].some((c) => c.textContent.includes('Boulot') && getComputedStyle(c.querySelector('.ldot')).backgroundColor === 'rgb(52, 199, 89)'));
+  // Le bandeau des listes garde sa hauteur même quand la page déborde (bug vu sur Android).
+  for (let k = 0; k < 14; k++) { await a.getByLabel('Nouvelle tâche').fill('Tâche longue ' + k); await a.getByLabel('Nouvelle tâche').press('Enter'); }
+  const chipsH = (await a.locator('.chips').boundingBox()).height;
+  assert.ok(chipsH > 30, 'bandeau des listes visible : ' + chipsH);
   await shot(a, '07c-couleur-liste');
 
   // ---------- Bob rejoint avec le code ----------
