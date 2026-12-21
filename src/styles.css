@@ -556,12 +556,10 @@ body.sort-drop [data-sortrow] { transition: none; }
 .bzoom button { font-size: 20px; width: 38px; justify-content: center; }
 .bmenu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 6px; display: flex; flex-direction: column; min-width: 160px; }
 .bmenu button { border: 0; background: none; display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 10px; font-weight: 600; color: var(--ink); text-align: left; }
-.bview { height: max(320px, calc(100dvh - 300px - env(safe-area-inset-bottom))); overflow: auto; border-radius: 18px; background: #fbfbf8; border: 1px solid var(--line); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-.bsize { position: relative; }
-.board { position: absolute; left: 0; top: 0; transform-origin: 0 0; touch-action: pan-x pan-y; -webkit-user-select: none; user-select: none; }
-.bview:not(.tool-select) .board { touch-action: none; cursor: crosshair; }
-.bgrid { position: absolute; inset: 0; background-image: radial-gradient(#d6d6d0 1.2px, transparent 1.2px); background-size: 28px 28px; }
-.binks { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; }
+.bview { position: relative; height: max(320px, calc(100dvh - 320px - env(safe-area-inset-bottom))); overflow: hidden; border-radius: 18px; background-color: #fbfbf8; background-image: radial-gradient(#d6d6d0 var(--dot, 1.2px), transparent var(--dot, 1.2px)); border: 1px solid var(--line); touch-action: none; overscroll-behavior: contain; cursor: grab; -webkit-user-select: none; user-select: none; }
+.board { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; touch-action: none; -webkit-user-select: none; user-select: none; will-change: transform; }
+.bview:not(.tool-select) { cursor: crosshair; }
+.binks { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 0; }
 .binks path { pointer-events: stroke; }
 .bview.tool-pen .binks path, .bview.tool-hl .binks path, .bview.tool-ring .binks path, .bview.tool-lasso .binks path { pointer-events: none; }
 .binks path.sel { filter: drop-shadow(0 0 3px #2457FF); }
@@ -615,3 +613,8 @@ body.sort-cats .section.rem > .card { display: none; }
 .fontpick button { border: 1.5px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px; padding: 7px 12px; font-size: 16px; font-weight: 700; }
 .fontpick button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .swatch.plain { background: var(--bg); color: var(--ink); font-size: 12px; font-weight: 800; border: 1.5px solid var(--line); }
+/* Place prise par le tableau, avec « Réinitialiser ». */
+.bstats { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); margin: -8px 2px -6px; }
+.bstats .link { font-size: 13px; padding: 4px 0; font-weight: 700; }
+.bstats.heavy span { color: var(--danger); font-weight: 700; }
+.bzoom .bfit { font-size: 0; }
