@@ -486,3 +486,12 @@ button.addphoto, button.addwide { padding: 0; }
 .wkc + .wkc { border-left: 1px solid var(--line); }
 .wkc.none { color: var(--faint); font-size: 20px; }
 @media (max-height: 700px) { .wkr { min-height: 50px; } .wkc { font-size: 13px; } }
+
+/* ---------- Catalogue : rayons plus visibles et repliables ---------- */
+.ray { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; text-align: left; min-height: 46px; padding: 10px 16px;
+  font-size: 15px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--ink); }
+.ray .rayn { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ray .rayc { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.ray .raychev { flex: none; color: var(--muted); transition: transform 0.15s; }
+.ray.shut .raychev { transform: rotate(-90deg); }
+.ray + .ray { border-top: 1px solid var(--line); }
