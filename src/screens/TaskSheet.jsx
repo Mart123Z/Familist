@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { useStore, allTasks } from '../lib/store.js';
-import { saveTask, deleteTask, addComment, toggleSub } from '../lib/actions.js';
+import { saveTask, trashTask, addComment, toggleSub } from '../lib/actions.js';
 import { getLists, canEdit } from '../lib/lists.js';
 import { timeAgo } from '../lib/util.js';
 import { Avatar, CheckBtn, PhotoInput, PhotoViewer, Confirm, toast } from '../ui/common.jsx';
@@ -178,7 +178,7 @@ export function TaskSheet({ task, onClose, embedded }) {
         <PhotoViewer src={f.photos[view]} onClose={() => setView(-1)}
           onRemove={editable ? () => set({ photos: f.photos.filter((_, k) => k !== view) }) : null} />
       )}
-      {del && <Confirm text={`Supprimer « ${t0.t} » ?`} onNo={() => setDel(false)} onYes={() => { pending.current = null; deleteTask(t0); onClose(); }} />}
+      {del && <Confirm text={`Supprimer « ${t0.t} » ?`} onNo={() => setDel(false)} onYes={() => { pending.current = null; trashTask(t0); toast('Tâche mise à la corbeille'); onClose(); }} />}
     </div>
   );
   // En plein écran, la fiche est rendue dans <body> pour passer au-dessus du bouton « + » et des onglets.

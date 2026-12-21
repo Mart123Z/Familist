@@ -251,6 +251,20 @@ try {
     await add('Tâche en trop');
     await swipe('Tâche en trop', 0.85);
     await a.locator('.task', { hasText: 'Tâche en trop' }).waitFor({ state: 'detached' });
+    // Corbeille : restaurer, puis tout vider.
+    await a.getByRole('button', { name: /^Corbeille/ }).click();
+    await a.locator('.row', { hasText: 'Tâche inutile' }).getByRole('button', { name: 'Restaurer' }).click();
+    await a.locator('.row', { hasText: 'Tâche en trop' }).waitFor();
+    await shot(a, '07f-corbeille');
+    await a.getByRole('button', { name: 'Fermer' }).click();
+    await a.locator('.task', { hasText: 'Tâche inutile' }).waitFor();
+    await swipe('Tâche inutile', 0.85);
+    await a.locator('.task', { hasText: 'Tâche inutile' }).waitFor({ state: 'detached' });
+    await a.getByRole('button', { name: 'Corbeille · 2' }).click();
+    await a.getByRole('button', { name: 'Vider la corbeille' }).click();
+    await a.getByRole('dialog').getByRole('button', { name: 'Tout supprimer' }).click();
+    await a.getByText('La corbeille est vide.').waitFor();
+    await a.getByRole('button', { name: 'Fermer' }).click();
     await cdp.detach();
   }
   await a.getByRole('button', { name: /^Perso \d/ }).click();

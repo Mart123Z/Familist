@@ -155,5 +155,13 @@ export function allTasks(s) {
   const m = new Map();
   s.famTasks.forEach((t) => m.set(t.id, t));
   s.myTasks.forEach((t) => m.set(t.id, t));
-  return [...m.values()];
+  return [...m.values()].filter((t) => !t.trashed);
+}
+
+/** Tâches mises à la corbeille (on peut les restaurer). */
+export function trashedTasks(s) {
+  const m = new Map();
+  s.famTasks.forEach((t) => m.set(t.id, t));
+  s.myTasks.forEach((t) => m.set(t.id, t));
+  return [...m.values()].filter((t) => t.trashed).sort((a, b) => b.trashed - a.trashed);
 }
