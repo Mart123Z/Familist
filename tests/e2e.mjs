@@ -344,17 +344,22 @@ try {
   await a.getByRole('group', { name: 'Police du prénom' }).getByRole('button', { name: 'Rétro' }).click();
   await a.getByRole('button', { name: 'Prénom en #E5484D' }).click();
   await shot(a, '09b-profil-prenom');
+  // Cadre autour de la photo de profil.
+  await a.getByRole('group', { name: 'Cadres : Pays' }).getByRole('button', { name: 'Cadre France' }).click();
+  await a.locator('.avpick .avatar.framed .avframe').waitFor();
+  await shot(a, '09c-profil-cadre');
   await a.getByRole('button', { name: 'Enregistrer' }).click();
-  await a.locator('.row', { hasText: 'Alice' }).locator('.avatar', { hasText: '🐻' }).waitFor();
+  await a.locator('.row', { hasText: 'Alice' }).locator('.avatar.emo', { hasText: '🐻' }).waitFor();
   await b.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
-  await b.locator('.row', { hasText: 'Alice' }).locator('.avatar', { hasText: '🐻' }).waitFor();
+  await b.locator('.row', { hasText: 'Alice' }).locator('.avatar.emo', { hasText: '🐻' }).waitFor();
   await b.waitForFunction(() => [...document.querySelectorAll('.row .pname')].some((n) => n.textContent === 'Alice' && n.style.fontFamily.includes('Pacifico') && n.style.color === 'rgb(229, 72, 77)'));
+  await b.locator('.row', { hasText: 'Alice' }).locator('.avatar.framed .avframe').waitFor();
   await a.getByRole('button', { name: 'Modifier', exact: true }).click();
   await a.getByRole('button', { name: 'Photo', exact: true }).click();
   await a.getByRole('button', { name: 'Choisir une photo de profil' }).click();
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
   await a.locator('label', { hasText: 'Choisir dans la galerie' }).locator('input').setInputFiles({ name: 'moi.png', mimeType: 'image/png', buffer: png });
-  await a.locator('.sheet .avatar.pic img').waitFor();
+  await a.locator('.sheet .avpick .avatar.pic img').waitFor();
   await a.getByRole('button', { name: 'Enregistrer' }).click();
   await a.locator('.row', { hasText: 'Alice' }).locator('.avatar.pic img').waitFor();
   // Bob voit aussi la photo d'Alice.
