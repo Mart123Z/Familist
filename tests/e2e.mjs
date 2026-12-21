@@ -221,6 +221,38 @@ try {
   }
   await a.locator('.section.rem', { hasText: 'Maison' }).locator('.task', { hasText: 'Sortir les poubelles' }).waitFor();
   await a.getByRole('button', { name: 'Terminé' }).click();
+
+  step('Tâches : glisser vers la gauche pour supprimer');
+  {
+    const cdp = await a.context().newCDPSession(a);
+    const swipe = async (name, frac) => {
+      const r = await a.locator('.task', { hasText: name }).boundingBox();
+      const y = r.y + r.height / 2, x0 = r.x + r.width - 30, x1 = x0 - r.width * frac;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+      for (let k = 1; k <= 12; k++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + ((x1 - x0) * k) / 12, y }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const add = async (name) => {
+      await fabTask(a);
+      await a.keyboard.type(name);
+      await a.keyboard.press('Enter');
+      await a.locator('.task', { hasText: name }).waitFor();
+      await a.evaluate(() => document.activeElement && document.activeElement.blur());
+    };
+    // Petit glissement : le bouton Supprimer apparaît.
+    await add('Tâche inutile');
+    await swipe('Tâche inutile', 0.3);
+    const del = a.getByRole('button', { name: 'Supprimer « Tâche inutile »' });
+    await a.waitForFunction(() => { return [...document.querySelectorAll('.swipedel')].some((x) => x.offsetWidth > 60); });
+    await shot(a, '07e-supprimer');
+    await del.click();
+    await a.locator('.task', { hasText: 'Tâche inutile' }).waitFor({ state: 'detached' });
+    // Glissement jusqu'au bout : supprimée directement.
+    await add('Tâche en trop');
+    await swipe('Tâche en trop', 0.85);
+    await a.locator('.task', { hasText: 'Tâche en trop' }).waitFor({ state: 'detached' });
+    await cdp.detach();
+  }
   await a.getByRole('button', { name: /^Perso \d/ }).click();
   await a.getByRole('heading', { name: 'Mes tâches perso' }).waitFor();
   await fabTask(a);

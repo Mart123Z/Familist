@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStore, allTasks } from '../lib/store.js';
-import { toggleTask, setArchived, addList, updateList, deleteList, saveTask, patchTask } from '../lib/actions.js';
+import { toggleTask, deleteTask, setArchived, addList, updateList, deleteList, saveTask, patchTask } from '../lib/actions.js';
 import { startSort, moved } from '../ui/dragsort.js';
 import { getLists, listTitle, tasksOf, isDefaultList, canEdit, listColor, LIST_COLORS } from '../lib/lists.js';
 import { dueInfo, plural } from '../lib/util.js';
 import { CheckBtn, Avatar, usePref, Prompt, Confirm, Sheet, toast } from '../ui/common.jsx';
 import { Lock, Grip } from '../ui/icons.jsx';
 import { TaskSheet } from './TaskSheet.jsx';
+import { SwipeRow } from '../ui/swipe.jsx';
 import { useDesktop, DeskHead } from '../ui/desk.jsx';
 
 export function Tasks({ fabRef, focus, onFocused }) {
@@ -139,22 +140,24 @@ export function Tasks({ fabRef, focus, onFocused }) {
     const nc = (t.comments || []).length;
     const b = badge(t);
     return (
-      <div class={'task' + (t.done ? ' done' : '') + (desk && open && open.id === t.id ? ' sel' : '')} key={t.id}
-        data-id={t.id} data-sortrow={arrange ? 't' : undefined}>
-        {arrange && grip('« ' + t.t + ' »', 't', dropTask)}
-        <CheckBtn on={t.done} label={t.done ? 'Remettre « ' + t.t + ' » à faire' : 'Marquer « ' + t.t + ' » comme faite'} onClick={() => toggle(t)} />
-        <button type="button" class="body" onClick={() => setOpen(t)}>
-          <div class="t">{t.t}</div>
-          <div class="meta">
-            {t.due && <span style={t.done ? null : { color: d[1], fontWeight: d[2] }}>{d[0]}</span>}
-            {t.cat && sortKey !== 'cat' && <span>{t.cat}</span>}
-            {(t.subs || []).length > 0 && <span>{subsDone}/{t.subs.length} étapes</span>}
-            {nc > 0 && <span>{plural(nc, 'commentaire')}</span>}
-          </div>
-          {b && <span class="badge" style="margin-top:6px;padding:3px 8px">{b}</span>}
-        </button>
-        {h && <Avatar name={h.name} color={h.color} av={h.av} />}
-      </div>
+      <SwipeRow key={t.id} label={'« ' + t.t + ' »'} disabled={arrange || !canEdit(t, s)} onDelete={() => { deleteTask(t); toast('Tâche supprimée'); }}>
+        <div class={'task' + (t.done ? ' done' : '') + (desk && open && open.id === t.id ? ' sel' : '')}
+          data-id={t.id} data-sortrow={arrange ? 't' : undefined}>
+          {arrange && grip('« ' + t.t + ' »', 't', dropTask)}
+          <CheckBtn on={t.done} label={t.done ? 'Remettre « ' + t.t + ' » à faire' : 'Marquer « ' + t.t + ' » comme faite'} onClick={() => toggle(t)} />
+          <button type="button" class="body" onClick={() => setOpen(t)}>
+            <div class="t">{t.t}</div>
+            <div class="meta">
+              {t.due && <span style={t.done ? null : { color: d[1], fontWeight: d[2] }}>{d[0]}</span>}
+              {t.cat && sortKey !== 'cat' && <span>{t.cat}</span>}
+              {(t.subs || []).length > 0 && <span>{subsDone}/{t.subs.length} étapes</span>}
+              {nc > 0 && <span>{plural(nc, 'commentaire')}</span>}
+            </div>
+            {b && <span class="badge" style="margin-top:6px;padding:3px 8px">{b}</span>}
+          </button>
+          {h && <Avatar name={h.name} color={h.color} av={h.av} />}
+        </div>
+      </SwipeRow>
     );
   };
 
@@ -176,8 +179,12 @@ export function Tasks({ fabRef, focus, onFocused }) {
       {' · '}<button type="button" class="link" style="padding:0;font-size:15px" onClick={() => setEditList(true)}>Modifier la liste</button>
     </>
   );
-  const privInfo = perso && (
-    <div class="info"><Lock size={18} sw={2.2} /><span>Liste privée : vous seul la voyez.{s.member ? ' Une tâche marquée « Partagée » apparaît aussi dans Famille.' : ''}</span></div>
+
+  const arrBtn = active.length > 0 && (
+    <button type="button" class={arrange ? 'btn small arrdone' : 'arrbtn'} aria-label={arrange ? 'Terminé' : 'Réorganiser'} title="Réorganiser" aria-pressed={arrange ? 'true' : 'false'}
+      onClick={() => { if (sortKey !== 'cat') { setSort('cat'); setArrange(true); } else setArrange(!arr); }}>
+      {arrange ? 'Terminé' : <><Grip /><span class="arrlbl">Réorganiser</span></>}
+    </button>
   );
   const sortOpts = [['cat', 'Catégorie'], ['due', 'Date'], ['who', 'Personne']].filter(([k]) => !(perso && k === 'who'));
   const countOf = (l) => tasksOf(l, tasks, s).filter((t) => !t.done && !t.archived).length;
@@ -202,15 +209,8 @@ export function Tasks({ fabRef, focus, onFocused }) {
         ) : (
           <>
             {!active.length && !extraCats.length && <div class="empty">Rien à faire ici. Touchez « Nouvelle tâche » pour en ajouter une.</div>}
-            {active.length > 0 && (
-              <div class="arrbar">
-                <span class="small muted">{arrange ? 'Faites glisser avec la poignée ≡ à gauche.' : ''}</span>
-                <button type="button" class={arrange ? 'btn small' : 'arrbtn'} aria-pressed={arrange ? 'true' : 'false'}
-                  onClick={() => { if (sortKey !== 'cat') { setSort('cat'); setArrange(true); } else setArrange(!arr); }}>
-                  {arrange ? 'Terminé' : <><Grip />Réorganiser</>}
-                </button>
-              </div>
-            )}
+            {desk && active.length > 0 && <div class="arrbar"><span class="small muted">{arrange ? 'Faites glisser avec la poignée ≡ à gauche.' : ''}</span>{arrBtn}</div>}
+            {!desk && arrange && <div class="small muted" style="margin:-6px 2px">Faites glisser avec la poignée ≡ à gauche.</div>}
             {groups.filter((g) => g.name || sortKey === 'cat').map((g) => (
               <section class="section rem" key={g.name || '-'} data-cat={g.name} data-sortrow={arrange && g.name ? 'c' : undefined}>
                 {g.name && (
@@ -275,7 +275,6 @@ export function Tasks({ fabRef, focus, onFocused }) {
                 <button type="button" key={k} class="sortbtn" aria-pressed={sortKey === k ? 'true' : 'false'} onClick={() => setSort(k)}>{l}</button>
               ))}
             </section>
-            {privInfo}
           </div>
           <div class="pane mid3">{tasksView}</div>
           <div class="pane detail3">
@@ -303,13 +302,13 @@ export function Tasks({ fabRef, focus, onFocused }) {
         ))}
         <button type="button" class="chip add" onClick={() => setNewList(true)}>+ Liste</button>
       </div>
-      <div class="sorts" role="group" aria-label="Trier par">
+      <div class={'sorts' + (perso ? '' : ' three')} role="group" aria-label="Trier par">
         <span>Trier par</span>
         {[['cat', 'Catégorie'], ['due', 'Date'], ['who', 'Personne']].filter(([k]) => !(perso && k === 'who')).map(([k, l]) => (
           <button type="button" key={k} aria-pressed={sortKey === k ? 'true' : 'false'} onClick={() => setSort(k)}>{l}</button>
         ))}
+        <span class="sortsend">{arrBtn}</span>
       </div>
-      {privInfo}
 
       {tasksView}
       {open && <TaskSheet task={open} onClose={() => setOpen(null)} />}
