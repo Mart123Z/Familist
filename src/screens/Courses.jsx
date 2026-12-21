@@ -3,7 +3,7 @@ import { useStore } from '../lib/store.js';
 import { changeQty, setItem, finishShopping } from '../lib/actions.js';
 import { plural } from '../lib/util.js';
 import { CheckBtn, SyncStatus, usePref, Confirm } from '../ui/common.jsx';
-import { Info, Search } from '../ui/icons.jsx';
+import { Info, Search, Down } from '../ui/icons.jsx';
 import { ProductSheet } from './ProductSheet.jsx';
 import { useDesktop, DeskHead } from '../ui/desk.jsx';
 import { ShopsSheet } from './ShopsSheet.jsx';
@@ -33,6 +33,8 @@ export function Courses({ fabRef }) {
   const [shops, setShops] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [shopF, setShopF] = usePref('courses-shop', 'all');
+  // Rayons repliés dans le catalogue (« magasin|rayon »), retenus sur l'appareil.
+  const [folded, setFolded] = usePref('courses-folded', []);
   const desk = useDesktop();
 
   // Nouveau produit : dans le magasin qui en compte le plus (souvent le supermarché).
@@ -152,9 +154,20 @@ export function Courses({ fabRef }) {
               {g.items.map((it) => {
                 const head = it.r && it.r !== last;
                 last = it.r;
+                const fk = g.shop.id + '|' + (it.r || '');
+                const shut = !nq && it.r && folded.includes(fk);
+                const rayItems = head ? g.items.filter((x) => x.r === it.r) : null;
+                const rayOn = rayItems ? rayItems.filter((x) => x.q > 0).length : 0;
                 return [
-                  head && <div class="ray" key={'r' + it.id}>{it.r}</div>,
-                  <div class={'catrow' + (it.q > 0 ? ' on' : '')} key={it.id}>
+                  head && (
+                    <button type="button" class={'ray' + (shut ? ' shut' : '')} key={'r' + it.id} aria-expanded={shut ? 'false' : 'true'}
+                      onClick={() => setFolded(shut ? folded.filter((k) => k !== fk) : [...folded, fk])}>
+                      <span class="rayn">{it.r}</span>
+                      <span class="rayc">{rayOn ? rayOn + ' sur la liste · ' : ''}{rayItems.length}</span>
+                      <Down class="raychev" />
+                    </button>
+                  ),
+                  !shut && <div class={'catrow' + (it.q > 0 ? ' on' : '')} key={it.id}>
                     <button type="button" class="name" onClick={() => setEdit(it)}>{it.n}</button>
                     {it.q > 0 ? (
                       <div class="stepper">

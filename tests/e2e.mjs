@@ -72,6 +72,16 @@ try {
   await a.getByLabel('Note pour celui qui fait les courses').fill('Avec la fève');
   await a.getByRole('button', { name: 'Enregistrer' }).click();
   await a.getByLabel('Chercher ou ajouter un produit').fill('');
+  step('Catalogue : replier un rayon');
+  const before = await a.locator('.catrow').count();
+  const ray = a.locator('button.ray', { hasText: 'Produits frais' });
+  await ray.click();
+  assert.equal(await ray.getAttribute('aria-expanded'), 'false');
+  assert.ok(await a.locator('.catrow').count() < before, 'le rayon replié cache ses produits');
+  await ray.scrollIntoViewIfNeeded();
+  await shot(a, '04b-rayon-replie');
+  await ray.click();
+  assert.equal(await a.locator('.catrow').count(), before, 'le rayon se déplie');
   await shot(a, '04-catalogue');
 
   step('À acheter : panier, Pas trouvé, Terminer les courses');
