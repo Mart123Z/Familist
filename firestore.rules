@@ -81,6 +81,10 @@ service cloud.firestore {
       match /menus/{date} {
         allow read, write: if isMember(fid);
       }
+      // Tableau blanc : post-it, formes et traits, partagés entre les membres.
+      match /board/{id} {
+        allow read, write: if isMember(fid);
+      }
     }
 
     // ---------- Tâches ----------
