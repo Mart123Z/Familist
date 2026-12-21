@@ -2,8 +2,9 @@ import { useState } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
 import { setMenu } from '../lib/actions.js';
 import { ymd, addDays, weekStart, dayName, shortDate } from '../lib/util.js';
-import { Sheet } from '../ui/common.jsx';
-import { Back, Next } from '../ui/icons.jsx';
+import { Sheet, usePref } from '../ui/common.jsx';
+import { Back, Next, Info } from '../ui/icons.jsx';
+import { Dishes, DishDetails, findDish, searchDishes, hasInfo, dishMeta } from './Dishes.jsx';
 import { useDesktop, DeskHead } from '../ui/desk.jsx';
 
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -12,6 +13,29 @@ const range = (a, b) => (a.getMonth() === b.getMonth()
   : `Semaine du ${shortDate(a)} au ${shortDate(b)}`);
 
 export function Menus() {
+  const s = useStore();
+  const [view, setView] = usePref('repas-view', 'week');
+  const desk = useDesktop();
+  // Deux vues : le menu de la semaine et les plats enregistrés par la famille.
+  const seg = (
+    <div class="seg mini" role="group" aria-label="Affichage">
+      <button type="button" aria-pressed={view !== 'dishes' ? 'true' : 'false'} onClick={() => setView('week')}>Semaine</button>
+      <button type="button" aria-pressed={view === 'dishes' ? 'true' : 'false'} onClick={() => setView('dishes')}>Plats · {s.dishes.length}</button>
+    </div>
+  );
+  if (view === 'dishes') {
+    return (
+      <>
+        {desk ? <><DeskHead title="Repas" sub="Les plats de la famille, avec ingrédients et recette" />{seg}</>
+          : <div class="head"><h1 class="title">Repas</h1>{seg}</div>}
+        <Dishes />
+      </>
+    );
+  }
+  return <Week seg={seg} />;
+}
+
+function Week({ seg }) {
   const s = useStore();
   const [offset, setOffset] = useState(0);
   const [edit, setEdit] = useState(null);
@@ -37,7 +61,8 @@ export function Menus() {
   if (desk) {
     return (
       <>
-        <DeskHead title="Menus" sub="La semaine en un coup d’œil" />
+        <DeskHead title="Repas" sub="La semaine en un coup d’œil" />
+        {seg}
         {weekNav}
         <div class="weekgrid" role="grid" aria-label="Menus de la semaine">
           <span />
@@ -62,7 +87,7 @@ export function Menus() {
 
   return (
     <>
-      <h1 class="title">Menus</h1>
+      <div class="head"><h1 class="title">Repas</h1>{seg}</div>
       <div class="weeknav">
         <button type="button" class="iconbtn" aria-label="Semaine précédente" onClick={() => setOffset(offset - 1)}><Back /></button>
         <button type="button" style="border:0;background:none;font-weight:700;padding:8px" onClick={() => setOffset(0)} aria-label="Revenir à cette semaine">{range(start, addDays(start, 6))}</button>
@@ -88,14 +113,53 @@ export function Menus() {
   );
 }
 
+/** Écrire un repas. En tapant, les plats déjà enregistrés par la famille s'affichent sous le champ ;
+ *  le bouton « i » ouvre leurs ingrédients et leur recette. Un texte libre reste possible. */
 function MenuSheet({ edit, onClose }) {
+  const s = useStore();
   const [v, setV] = useState(edit.v);
+  const [open, setOpen] = useState(false);
+  const [info, setInfo] = useState(null);
   const save = () => { setMenu(edit.id, edit.k, v); onClose(); };
+  // Le « i » affiche le plat dans la même feuille ; « Retour » revient au repas en cours d'écriture.
+  const shown = info && s.dishes.find((d) => d.id === info);
+  if (shown) {
+    return (
+      <Sheet title={edit.title} onCancel={onClose} label={'Plat : ' + shown.n}>
+        <button type="button" class="link" style="align-self:flex-start" onClick={() => setInfo(null)}>‹ Retour au repas</button>
+        <DishDetails dish={shown} />
+      </Sheet>
+    );
+  }
+  const match = findDish(s.dishes, v);
+  const sugg = open ? searchDishes(s.dishes, v).filter((d) => d !== match) : [];
   return (
     <Sheet title={edit.title} onCancel={onClose} onSave={save} label={'Menu du ' + edit.title}>
       <form class="field" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <label for="mv">Au menu</label>
-        <input id="mv" class="input" value={v} maxLength={200} placeholder="Quelques mots…" onInput={(e) => setV(e.target.value)} />
+        <div class="acin">
+          <input id="mv" class="input" value={v} maxLength={200} placeholder="Quelques mots…" autoComplete="off"
+            aria-describedby={sugg.length ? 'mv-sugg' : undefined}
+            onInput={(e) => { setV(e.target.value); setOpen(true); }} />
+          {hasInfo(match) && (
+            <button type="button" class="ibtn" aria-label={'Ingrédients et recette : ' + match.n} onClick={() => setInfo(match.id)}><Info /></button>
+          )}
+        </div>
+        {sugg.length > 0 && (
+          <div class="sugg" id="mv-sugg" aria-label="Plats déjà enregistrés">
+            {sugg.map((d) => (
+              <div class="suggrow" key={d.id}>
+                <button type="button" class="suggname" onClick={() => { setV(d.n); setOpen(false); }}>
+                  <b>{d.n}</b>
+                  {dishMeta(d, s.members) && <span>{dishMeta(d, s.members)}</span>}
+                </button>
+                {hasInfo(d) && (
+                  <button type="button" class="ibtn" aria-label={'Ingrédients et recette : ' + d.n} onClick={() => setInfo(d.id)}><Info /></button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </form>
       {edit.v && <button type="button" class="btn red" onClick={() => { setMenu(edit.id, edit.k, ''); onClose(); }}>Effacer ce repas</button>}
     </Sheet>

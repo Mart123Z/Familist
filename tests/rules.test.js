@@ -137,3 +137,21 @@ test('tâche de la famille : chaque membre la modifie, sans la déplacer', async
   // Pas de tâche famille dans une famille dont on n'est pas membre.
   await assertFails(setDoc(doc(as('carol'), 'tasks/t9'), task({ owner: 'carol', list: 'fam', fam: true, vis: 'family', familyId: 'F1' })));
 });
+
+test('plats : partagés entre les membres, invisibles pour les autres', async () => {
+  await setupFamily();
+  const dish = { n: 'Lasagnes', ing: ['500 g de bœuf'], r: 'Au four.', p: 6, by: 'alice', at: 1, up: 1 };
+  await assertSucceeds(setDoc(doc(as('alice'), 'families/F1/dishes/d1'), dish));
+  // Bob la lit et la complète, sans changer l'auteur.
+  await assertSucceeds(getDoc(doc(as('bob'), 'families/F1/dishes/d1')));
+  await assertSucceeds(updateDoc(doc(as('bob'), 'families/F1/dishes/d1'), { ing: ['500 g de bœuf', '1 oignon'], up: 2 }));
+  await assertFails(updateDoc(doc(as('bob'), 'families/F1/dishes/d1'), { by: 'bob' }));
+  // Pas de plat au nom de quelqu'un d'autre, ni sans nom.
+  await assertFails(setDoc(doc(as('bob'), 'families/F1/dishes/d2'), { ...dish, by: 'alice' }));
+  await assertFails(setDoc(doc(as('bob'), 'families/F1/dishes/d3'), { ...dish, n: '', by: 'bob' }));
+  await assertFails(setDoc(doc(as('bob'), 'families/F1/dishes/d4'), { ...dish, n: 'x'.repeat(121), by: 'bob' }));
+  // Quelqu'un hors de la famille ne voit rien.
+  await assertFails(getDoc(doc(as('carol'), 'families/F1/dishes/d1')));
+  await assertFails(setDoc(doc(as('carol'), 'families/F1/dishes/d5'), { ...dish, by: 'carol' }));
+  await assertSucceeds(deleteDoc(doc(as('bob'), 'families/F1/dishes/d1')));
+});

@@ -81,6 +81,17 @@ service cloud.firestore {
       match /menus/{date} {
         allow read, write: if isMember(fid);
       }
+      // Plats (nom, ingrédients, recette) : chaque membre en ajoute et les modifie, l'auteur reste le même.
+      match /dishes/{id} {
+        function validDish(d) {
+          return smallText(d.n, 120) && d.n.size() > 0
+            && d.ing is list && d.ing.size() <= 100
+            && smallText(d.r, 10000) && d.by is string;
+        }
+        allow read, delete: if isMember(fid);
+        allow create: if isMember(fid) && validDish(request.resource.data) && request.resource.data.by == me();
+        allow update: if isMember(fid) && validDish(request.resource.data) && request.resource.data.by == resource.data.by;
+      }
       // Tableau blanc : post-it, formes et traits, partagés entre les membres.
       match /board/{id} {
         allow read, write: if isMember(fid);
