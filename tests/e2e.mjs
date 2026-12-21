@@ -188,6 +188,12 @@ try {
   step('Saisie rapide et catégories');
   await a.getByRole('button', { name: '+ Nouvelle catégorie' }).click();
   await a.getByLabel('Nom de la catégorie').fill('Maison');
+  // La feuille passe par-dessus le bouton « + » et la barre d'onglets.
+  const covered = await a.evaluate(() => {
+    const hit = (sel) => { const el = document.querySelector(sel); if (!el) return true; const r = el.getBoundingClientRect(); return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.scrim'); };
+    return hit('.fab') && hit('nav.tabs');
+  });
+  if (!covered) throw new Error('La feuille passe sous le bouton + ou la barre d’onglets');
   await a.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
   await a.getByLabel('Ajouter à Maison').fill('Appeler le plombier');
   await a.getByLabel('Ajouter à Maison').press('Enter');

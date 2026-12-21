@@ -3,6 +3,7 @@ import { useStore, setState } from '../lib/store.js';
 import { compressImage, initial } from '../lib/util.js';
 import { Check, Camera } from './icons.jsx';
 import { useBackClose } from '../lib/back.js';
+import { createPortal } from 'preact/compat';
 
 /** Feuille qui monte du bas de l'écran. */
 export function Sheet({ title, onCancel, onSave, saveLabel = 'Enregistrer', children, label }) {
@@ -15,7 +16,9 @@ export function Sheet({ title, onCancel, onSave, saveLabel = 'Enregistrer', chil
     if (first && !matchMedia('(pointer: coarse)').matches) first.focus();
     return () => removeEventListener('keydown', k);
   }, []);
-  return (
+  // Rendue directement dans <body> : ainsi la feuille passe toujours au-dessus
+  // du bouton « + » et de la barre d'onglets.
+  return createPortal(
     <div class="scrim" onClick={(e) => e.target === e.currentTarget && onCancel()}>
       <div class="sheet" role="dialog" aria-modal="true" aria-label={label || title} ref={ref}>
         <div class="grab" />
@@ -26,7 +29,8 @@ export function Sheet({ title, onCancel, onSave, saveLabel = 'Enregistrer', chil
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

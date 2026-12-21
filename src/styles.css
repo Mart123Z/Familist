@@ -590,3 +590,5 @@ body.sort-cats .section.rem > .card { display: none; }
   .btoolset > button span { display: none; }
   .btoolset > button { padding: 0 9px; }
 }
+.arrbtn { border: 0; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); }
+.arrbtn svg { width: 16px; height: 16px; }

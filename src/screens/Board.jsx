@@ -55,7 +55,8 @@ export function Board() {
   const [multi, setMulti] = useState([]);
   const [multiOff, setMultiOff] = useState(null);
   const [ringLive, setRingLive] = useState(null);
-  const touchDevice = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+  // Écran tactile (téléphone, iPad, ordinateur tactile) : on propose l'interrupteur « Écrire au doigt ».
+  const touchDevice = (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) || (typeof matchMedia !== 'undefined' && matchMedia('(any-pointer: coarse)').matches);
   const [ink, setInk] = useState(INK_COLORS[0][0]);
   const [sel, setSel] = useState(null);
   const [edit, setEdit] = useState(null);
