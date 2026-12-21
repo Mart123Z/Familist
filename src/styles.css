@@ -487,11 +487,21 @@ button.addphoto, button.addwide { padding: 0; }
 .wkc.none { color: var(--faint); font-size: 20px; }
 @media (max-height: 700px) { .wkr { min-height: 50px; } .wkc { font-size: 13px; } }
 
-/* ---------- Catalogue : rayons plus visibles et repliables ---------- */
-.ray { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; text-align: left; min-height: 46px; padding: 10px 16px;
+/* ---------- Catalogue : rayons et magasins repliables, réorganisables ---------- */
+.ray { display: flex; align-items: center; padding: 0 6px 0 0; }
+.raytog { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; border: 0; background: none; text-align: left; min-height: 46px; padding: 10px 10px 10px 16px;
   font-size: 15px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--ink); }
 .ray .rayn { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ray .rayc { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
-.ray .raychev { flex: none; color: var(--muted); transition: transform 0.15s; }
-.ray.shut .raychev { transform: rotate(-90deg); }
+.raychev { flex: none; color: var(--muted); transition: transform 0.15s; }
+.ray.shut .raychev, .shopbtn.shut .raychev { transform: rotate(-90deg); }
 .ray + .ray { border-top: 1px solid var(--line); }
+.shophead { align-items: center; }
+.shopbtn { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; border: 0; background: none; padding: 6px 0; text-align: left; color: var(--ink); }
+.shopbtn .raychev { margin-left: -2px; }
+.arrows { display: flex; flex: none; }
+.arrows .iconbtn { width: 40px; height: 40px; color: var(--accent); }
+.arrows .iconbtn:disabled { color: var(--faint); }
+.arrbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -4px 2px; }
+.arrbar .link { font-weight: 700; padding: 6px 0; }
+.arrbar .btn.small { padding: 8px 16px; border-radius: 12px; }

@@ -1,9 +1,9 @@
 import { useState } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
-import { changeQty, setItem, finishShopping } from '../lib/actions.js';
+import { changeQty, setItem, finishShopping, saveShop } from '../lib/actions.js';
 import { plural } from '../lib/util.js';
 import { CheckBtn, SyncStatus, usePref, Confirm } from '../ui/common.jsx';
-import { Info, Search, Down } from '../ui/icons.jsx';
+import { Info, Search, Down, Up } from '../ui/icons.jsx';
 import { ProductSheet } from './ProductSheet.jsx';
 import { useDesktop, DeskHead } from '../ui/desk.jsx';
 import { ShopsSheet } from './ShopsSheet.jsx';
@@ -36,6 +36,44 @@ export function Courses({ fabRef }) {
   // Rayons repliés dans le catalogue (« magasin|rayon »), retenus sur l'appareil.
   const [folded, setFolded] = usePref('courses-folded', []);
   const desk = useDesktop();
+  const [arrange, setArrange] = useState(false);
+  const fold = (k) => setFolded(folded.includes(k) ? folded.filter((x) => x !== k) : [...folded, k]);
+  const arrows = (what, up, down, go) => (
+    <span class="arrows">
+      <button type="button" class="iconbtn" aria-label={'Monter ' + what} disabled={!up} onClick={() => go(-1)}><Up /></button>
+      <button type="button" class="iconbtn" aria-label={'Descendre ' + what} disabled={!down} onClick={() => go(1)}><Down /></button>
+    </span>
+  );
+  // Rayons dans l'ordre affiché (ceux du magasin, puis ceux que seuls des produits utilisent).
+  const raysOf = (g) => {
+    const r = [...(g.shop.rays || [])];
+    g.items.forEach((i) => { if (i.r && !r.includes(i.r)) r.push(i.r); });
+    return r.filter((x) => g.items.some((i) => i.r === x));
+  };
+  const moveShop = (shop, d) => {
+    const i = s.shops.findIndex((x) => x.id === shop.id);
+    const j = i + d;
+    if (i < 0 || j < 0 || j >= s.shops.length) return;
+    const list = [...s.shops];
+    [list[i], list[j]] = [list[j], list[i]];
+    // Réécrit un ordre propre (les anciens magasins peuvent avoir le même rang).
+    list.forEach((x, k) => { if ((x.ord || 0) !== k + 1) saveShop({ id: x.id, ord: k + 1 }); });
+  };
+  const moveRay = (shop, rays, i, d) => {
+    const j = i + d;
+    if (j < 0 || j >= rays.length) return;
+    const shown = [...rays];
+    [shown[i], shown[j]] = [shown[j], shown[i]];
+    saveShop({ id: shop.id, rays: [...shown, ...(shop.rays || []).filter((r) => !shown.includes(r))] });
+  };
+  const moveItem = (sib, i, d) => {
+    const j = i + d;
+    if (j < 0 || j >= sib.length) return;
+    const list = [...sib];
+    [list[i], list[j]] = [list[j], list[i]];
+    const base = Math.min(...sib.map((x) => x.ord || 0));
+    list.forEach((x, k) => { if ((x.ord || 0) !== base + k) setItem(x, { ord: base + k }); });
+  };
 
   // Nouveau produit : dans le magasin qui en compte le plus (souvent le supermarché).
   const mainShop = () => {
@@ -140,15 +178,32 @@ export function Courses({ fabRef }) {
       {nq && !exact && (
         <button type="button" class="btn ghost" onClick={() => fabRef.current()}>Ajouter « {q.trim()} » au catalogue</button>
       )}
+      {!nq && (
+        <div class="arrbar">
+          <span class="small muted">{arrange ? 'Rangez avec les flèches.' : ''}</span>
+          <button type="button" class={arrange ? 'btn small' : 'link'} aria-pressed={arrange ? 'true' : 'false'} onClick={() => setArrange(!arrange)}>
+            {arrange ? 'Terminé' : 'Réorganiser'}
+          </button>
+        </div>
+      )}
       {shopsShown.map((g) => {
         const n = g.items.filter((i) => i.q > 0).length;
+        const sk = 's|' + g.shop.id;
+        const shopShut = !nq && folded.includes(sk);
+        const rays = raysOf(g);
+        const canArr = arrange && !nq;
+        const si = s.shops.findIndex((x) => x.id === g.shop.id);
         let last = null;
         return (
           <section class="section" key={g.shop.id}>
             <div class="shophead">
-              <h2>{g.shop.name}</h2>
-              <span class="small muted">{n ? n + ' sur la liste' : ''}</span>
+              <button type="button" class={'shopbtn' + (shopShut ? ' shut' : '')} aria-expanded={shopShut ? 'false' : 'true'} onClick={() => fold(sk)}>
+                <Down class="raychev" /><h2>{g.shop.name}</h2>
+              </button>
+              <span class="small muted">{shopShut ? g.items.length + ' produits' + (n ? ' · ' : '') : ''}{n ? n + ' sur la liste' : ''}</span>
+              {canArr && g.shop.id !== '?' && arrows('le magasin ' + g.shop.name, si > 0, si < s.shops.length - 1, (d) => moveShop(g.shop, d))}
             </div>
+            {!shopShut && (
             <div class="card">
               {!g.items.length && <div class="catrow muted small">Aucun produit</div>}
               {g.items.map((it) => {
@@ -158,18 +213,23 @@ export function Courses({ fabRef }) {
                 const shut = !nq && it.r && folded.includes(fk);
                 const rayItems = head ? g.items.filter((x) => x.r === it.r) : null;
                 const rayOn = rayItems ? rayItems.filter((x) => x.q > 0).length : 0;
+                const ri = rays.indexOf(it.r);
+                const sib = g.items.filter((x) => (x.r || '') === (it.r || ''));
+                const ii = sib.indexOf(it);
                 return [
                   head && (
-                    <button type="button" class={'ray' + (shut ? ' shut' : '')} key={'r' + it.id} aria-expanded={shut ? 'false' : 'true'}
-                      onClick={() => setFolded(shut ? folded.filter((k) => k !== fk) : [...folded, fk])}>
-                      <span class="rayn">{it.r}</span>
-                      <span class="rayc">{rayOn ? rayOn + ' sur la liste · ' : ''}{rayItems.length}</span>
-                      <Down class="raychev" />
-                    </button>
+                    <div class={'ray' + (shut ? ' shut' : '')} key={'r' + it.id}>
+                      <button type="button" class="raytog" aria-expanded={shut ? 'false' : 'true'} onClick={() => fold(fk)}>
+                        <span class="rayn">{it.r}</span>
+                        <span class="rayc">{rayOn ? rayOn + ' sur la liste · ' : ''}{rayItems.length}</span>
+                        <Down class="raychev" />
+                      </button>
+                      {canArr && arrows('le rayon ' + it.r, ri > 0, ri < rays.length - 1, (d) => moveRay(g.shop, rays, ri, d))}
+                    </div>
                   ),
                   !shut && <div class={'catrow' + (it.q > 0 ? ' on' : '')} key={it.id}>
                     <button type="button" class="name" onClick={() => setEdit(it)}>{it.n}</button>
-                    {it.q > 0 ? (
+                    {canArr ? arrows(it.n, ii > 0, ii < sib.length - 1, (d) => moveItem(sib, ii, d)) : it.q > 0 ? (
                       <div class="stepper">
                         <button type="button" aria-label={'Moins de ' + it.n} onClick={() => changeQty(it, -1)}>−</button>
                         <b>{it.q}</b>
@@ -182,6 +242,7 @@ export function Courses({ fabRef }) {
                 ];
               })}
             </div>
+            )}
           </section>
         );
       })}
