@@ -202,6 +202,19 @@ try {
   // La tâche cochée reste visible dans sa catégorie.
   await a.locator('.section.rem', { hasText: 'Maison' }).getByRole('button', { name: 'Remettre « Changer l’ampoule » à faire' }).waitFor();
   await shot(a, '07b-rappels');
+  step('Tâches : glisser une tâche dans une autre catégorie');
+  await a.getByRole('button', { name: 'Réorganiser' }).click();
+  {
+    const g = await a.getByRole('button', { name: 'Déplacer « Sortir les poubelles »' }).boundingBox();
+    const t = await a.locator('.task', { hasText: 'Appeler le plombier' }).boundingBox();
+    await a.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await a.mouse.down();
+    await a.mouse.move(g.x + g.width / 2, g.y + g.height / 2 + 5, { steps: 2 });
+    await a.mouse.move(g.x + g.width / 2, t.y + t.height * 0.75, { steps: 12 });
+    await shot(a, '07d-glisser-tache');
+    await a.mouse.up();
+  }
+  await a.locator('.section.rem', { hasText: 'Maison' }).locator('.task', { hasText: 'Sortir les poubelles' }).waitFor();
+  await a.getByRole('button', { name: 'Terminé' }).click();
   await a.getByRole('button', { name: /^Perso \d/ }).click();
   await a.getByRole('heading', { name: 'Mes tâches perso' }).waitFor();
   await fabTask(a);
@@ -310,14 +323,46 @@ try {
   await a.mouse.move(vb.x + 40, vb.y + 60); await a.mouse.down();
   await a.mouse.move(vb.x + 160, vb.y + 140, { steps: 10 }); await a.mouse.up();
   await a.locator('.binks path[data-ink]').waitFor();
+  // Au doigt, le stylo n'écrit pas tant que l'interrupteur est coupé : le doigt fait défiler.
+  {
+    const cdp = await a.context().newCDPSession(a);
+    const x = vb.x + 200, y0 = vb.y + 300;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
+    for (let k = 1; k <= 6; k++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 - k * 10 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await a.waitForTimeout(500);
+    assert.equal(await a.locator('.binks path[data-ink]').count(), 1, 'le doigt n’écrit pas sans l’interrupteur');
+  }
+  await a.getByRole('button', { name: 'Surligneur' }).click();
+  await a.mouse.move(vb.x + 40, vb.y + 200); await a.mouse.down();
+  await a.mouse.move(vb.x + 200, vb.y + 200, { steps: 8 }); await a.mouse.up();
+  await a.locator('.binks path.hl[data-ink]').waitFor({ state: 'attached' });
+  await a.getByRole('button', { name: 'Entourer' }).click();
+  await a.mouse.move(vb.x + 30, vb.y + 30); await a.mouse.down();
+  await a.mouse.move(vb.x + 200, vb.y + 160, { steps: 8 }); await a.mouse.up();
+  await a.locator('.bitem.shape ellipse').nth(1).waitFor();
+  await a.getByRole('button', { name: 'Lasso' }).click();
+  await a.mouse.move(vb.x + 10, vb.y + 10); await a.mouse.down();
+  for (const [dx, dy] of [[340, 10], [340, 520], [10, 520], [10, 12]]) await a.mouse.move(vb.x + dx, vb.y + dy, { steps: 6 });
+  await a.mouse.up();
+  await a.getByText(/\d+ choisis/).waitFor();
   await shot(a, '11-tableau');
+  const mb = await a.locator('.bmulti').boundingBox();
+  const noteY = (await note.boundingBox()).y;
+  await a.mouse.move(mb.x + 20, mb.y + 20); await a.mouse.down();
+  await a.mouse.move(mb.x + 20, mb.y + 80, { steps: 6 }); await a.mouse.up();
+  await a.waitForFunction((y) => document.querySelector('.bitem.note').getBoundingClientRect().y > y + 40, noteY);
+  await a.getByRole('button', { name: 'Annuler' }).click();
+  await a.getByRole('button', { name: 'Stylo' }).click();
   await b.getByRole('navigation').getByRole('button', { name: 'Tableau' }).click();
   await b.locator('.bitem.note', { hasText: 'Acheter des piles' }).waitFor();
-  await b.locator('.binks path[data-ink]').waitFor();
+  await b.locator('.binks path[data-ink]').first().waitFor({ state: 'attached' });
   await a.getByRole('button', { name: 'Gomme' }).click();
-  await a.mouse.move(vb.x + 30, vb.y + 100); await a.mouse.down();
-  await a.mouse.move(vb.x + 170, vb.y + 100, { steps: 14 }); await a.mouse.up();
-  await a.waitForFunction(() => !document.querySelector('.binks path[data-ink]'));
+  // On passe la gomme en travers du trait, là où il se trouve maintenant.
+  const ib = await a.locator('.binks path[data-ink]:not(.hl)').boundingBox();
+  await a.mouse.move(ib.x - 10, ib.y + ib.height / 2); await a.mouse.down();
+  await a.mouse.move(ib.x + ib.width + 10, ib.y + ib.height / 2, { steps: 16 }); await a.mouse.up();
+  await a.waitForFunction(() => !document.querySelector('.binks path[data-ink]:not(.hl)'));
   await b.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
   await a.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
 

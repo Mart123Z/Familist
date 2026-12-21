@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStore, allTasks } from '../lib/store.js';
-import { toggleTask, setArchived, addList, updateList, deleteList, saveTask } from '../lib/actions.js';
+import { toggleTask, setArchived, addList, updateList, deleteList, saveTask, patchTask } from '../lib/actions.js';
+import { startSort, moved } from '../ui/dragsort.js';
 import { getLists, listTitle, tasksOf, isDefaultList, canEdit, listColor, LIST_COLORS } from '../lib/lists.js';
 import { dueInfo, plural } from '../lib/util.js';
 import { CheckBtn, Avatar, usePref, Prompt, Confirm, Sheet, toast } from '../ui/common.jsx';
-import { Lock } from '../ui/icons.jsx';
+import { Lock, Grip } from '../ui/icons.jsx';
 import { TaskSheet } from './TaskSheet.jsx';
 import { useDesktop, DeskHead } from '../ui/desk.jsx';
 
@@ -15,6 +16,7 @@ export function Tasks({ fabRef, focus, onFocused }) {
   const [sort, setSort] = usePref('tasks-order', 'cat');
   const [showDone, setShowDone] = usePref('tasks-showdone', true);
   const [extraCats, setExtraCats] = useState([]);
+  const [arr, setArrange] = useState(false);
   const [newCat, setNewCat] = useState(false);
   const quickRef = useRef(null);
   const [arch, setArch] = useState(false);
@@ -40,6 +42,7 @@ export function Tasks({ fabRef, focus, onFocused }) {
   const people = Object.fromEntries(s.members.map((m) => [m.id, m]));
   const perso = !list.family;
   const sortKey = perso && sort === 'who' ? 'due' : sort;
+  const arrange = arr && sortKey === 'cat';
 
   // « + » : saisie rapide, comme « Nouveau rappel » dans Rappels.
   fabRef.current = () => {
@@ -81,12 +84,41 @@ export function Tasks({ fabRef, focus, onFocused }) {
     const [k, o] = key(t);
     (G[k] = G[k] || { o, a: [] }).a.push(t);
   });
-  const byOrder = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '').localeCompare(b.time || '') || (a.createdAt || 0) - (b.createdAt || 0);
-  const groups = Object.keys(G).sort((a, b) => G[a].o - G[b].o || a.localeCompare(b, 'fr')).map((k) => ({
+  // Ordre manuel (poignée ≡) dans le tri par catégorie, sinon par date.
+  const manual = (t) => (t.ord != null ? t.ord : t.createdAt || 0);
+  const catRank = (c) => { const i = (list.cats || []).indexOf(c); return i < 0 ? 1e6 : i; };
+  const byOrder = sortKey === 'cat' ? (a, b) => manual(a) - manual(b) : (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '').localeCompare(b.time || '') || (a.createdAt || 0) - (b.createdAt || 0);
+  const groups = Object.keys(G).sort((a, b) => G[a].o - G[b].o || (sortKey === 'cat' ? catRank(a) - catRank(b) : 0) || a.localeCompare(b, 'fr')).map((k) => ({
     name: k,
     tasks: G[k].a.sort(byOrder),
     open: G[k].a.filter((t) => !t.done).length
   }));
+
+  /* ---------- Réorganiser au doigt ---------- */
+  const grip = (what, group, onDrop) => (
+    <span class="grip" role="button" aria-label={'Déplacer ' + what} title="Glisser pour déplacer"
+      onPointerDown={(e) => startSort(e, group, onDrop, group === 'c' ? 'sort-cats' : '')}><Grip /></span>
+  );
+  // Une tâche lâchée sur une autre prend sa catégorie et sa place.
+  const dropTask = (from, to) => {
+    const ids = [...document.querySelectorAll('[data-sortrow="t"]')].map((el) => el.dataset.id);
+    const it = pool.find((x) => x.id === ids[from]);
+    const tgt = pool.find((x) => x.id === ids[to]);
+    if (!it || !tgt) return;
+    if (!canEdit(it, s)) { toast(`Cette tâche appartient à ${it.ownerName || 'quelqu’un d’autre'} : elle ne peut pas être déplacée.`); return; }
+    const cat = tgt.cat || '';
+    const block = shown.filter((x) => (x.cat || '') === cat && x.id !== it.id).sort((a, b) => manual(a) - manual(b));
+    block.splice(block.indexOf(tgt) + (to > from ? 1 : 0), 0, it);
+    const base = Math.min(...block.map(manual));
+    block.forEach((x, k) => {
+      if (x === it) patchTask(x, { cat, ord: base + k });
+      else if (manual(x) !== base + k && canEdit(x, s)) patchTask(x, { ord: base + k });
+    });
+  };
+  const dropCat = (from, to) => {
+    const names = [...document.querySelectorAll('[data-sortrow="c"]')].map((el) => el.dataset.cat);
+    updateList(list, { cats: moved(names, from, to) });
+  };
 
   const toggle = (t) => {
     if (!canEdit(t, s)) { toast(`Cette tâche appartient à ${t.ownerName || 'quelqu’un d’autre'} : vous pouvez la commenter.`); return; }
@@ -107,7 +139,9 @@ export function Tasks({ fabRef, focus, onFocused }) {
     const nc = (t.comments || []).length;
     const b = badge(t);
     return (
-      <div class={'task' + (t.done ? ' done' : '') + (desk && open && open.id === t.id ? ' sel' : '')} key={t.id}>
+      <div class={'task' + (t.done ? ' done' : '') + (desk && open && open.id === t.id ? ' sel' : '')} key={t.id}
+        data-id={t.id} data-sortrow={arrange ? 't' : undefined}>
+        {arrange && grip('« ' + t.t + ' »', 't', dropTask)}
         <CheckBtn on={t.done} label={t.done ? 'Remettre « ' + t.t + ' » à faire' : 'Marquer « ' + t.t + ' » comme faite'} onClick={() => toggle(t)} />
         <button type="button" class="body" onClick={() => setOpen(t)}>
           <div class="t">{t.t}</div>
@@ -168,16 +202,25 @@ export function Tasks({ fabRef, focus, onFocused }) {
         ) : (
           <>
             {!active.length && !extraCats.length && <div class="empty">Rien à faire ici. Touchez « Nouvelle tâche » pour en ajouter une.</div>}
+            {sortKey === 'cat' && active.length > 1 && (
+              <div class="arrbar">
+                <span class="small muted">{arrange ? 'Faites glisser avec la poignée ≡.' : ''}</span>
+                <button type="button" class={arrange ? 'btn small' : 'link'} aria-pressed={arrange ? 'true' : 'false'} onClick={() => setArrange(!arr)}>
+                  {arrange ? 'Terminé' : 'Réorganiser'}
+                </button>
+              </div>
+            )}
             {groups.filter((g) => g.name || sortKey === 'cat').map((g) => (
-              <section class="section rem" key={g.name || '-'}>
+              <section class="section rem" key={g.name || '-'} data-cat={g.name} data-sortrow={arrange && g.name ? 'c' : undefined}>
                 {g.name && (
                   <h2 class={'remh' + (g.name === 'En retard' ? ' danger' : '')}>
+                    {arrange && grip('la catégorie ' + g.name, 'c', dropCat)}
                     <span>{g.name}</span>{g.open > 0 && <span class="n">{g.open}</span>}
                   </h2>
                 )}
                 <div class="card">
                   {g.tasks.map(row)}
-                  {sortKey === 'cat' && quick(g.name, g.name ? null : quickRef, g.name ? 'Ajouter à ' + g.name : 'Nouvelle tâche')}
+                  {sortKey === 'cat' && !arrange && quick(g.name, g.name ? null : quickRef, g.name ? 'Ajouter à ' + g.name : 'Nouvelle tâche')}
                 </div>
               </section>
             ))}
