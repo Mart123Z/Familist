@@ -12,8 +12,9 @@ import { Courses, norm } from './Courses.jsx';
 import { Menus } from './Menus.jsx';
 import { Tasks } from './Tasks.jsx';
 import { Family } from './Family.jsx';
+import { Board } from './Board.jsx';
 
-const TABS = [['courses', 'Courses'], ['menus', 'Menus'], ['tasks', 'Tâches'], ['family', 'Famille']];
+const TABS = [['courses', 'Courses'], ['menus', 'Menus'], ['tasks', 'Tâches'], ['board', 'Tableau'], ['family', 'Famille']];
 const typing = (el) => el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
 
 export function DesktopMain({ onJoin }) {
@@ -32,7 +33,7 @@ export function DesktopMain({ onJoin }) {
       if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || document.querySelector('.scrim,.viewer')) return;
       if (e.key === '/') { e.preventDefault(); const el = document.getElementById('global-search'); if (el) el.focus(); }
       else if (e.key === 'n' || e.key === 'N') { if (newLabel) { e.preventDefault(); onNew(); } }
-      else if (/^[1-4]$/.test(e.key)) go(TABS[Number(e.key) - 1][0]);
+      else if (/^[1-5]$/.test(e.key)) go(TABS[Number(e.key) - 1][0]);
     };
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);
@@ -50,7 +51,7 @@ export function DesktopMain({ onJoin }) {
     <>
       <DeskHead title={title} />
       <div class="empty" style="max-width:560px">
-        Les courses et les menus se partagent avec la famille.<br />
+        Les courses, les menus et le tableau se partagent avec la famille.<br />
         <button type="button" class="btn" style="margin-top:14px" onClick={onJoin}>Rejoindre ou créer une famille</button>
       </div>
     </>
@@ -69,7 +70,7 @@ export function DesktopMain({ onJoin }) {
             ))}
           </nav>
           <div class="sidefoot">
-            <div class="tip"><b>Raccourcis clavier</b>N : nouveau · / : chercher · 1 à 4 : changer d’onglet</div>
+            <div class="tip"><b>Raccourcis clavier</b>N : nouveau · / : chercher · 1 à 5 : changer d’onglet</div>
             <button type="button" class="me" onClick={() => go('family')}>
               <Avatar name={me.name} color={color} av={me.av} size="md" />
               <span style="flex:1;min-width:0;text-align:left"><b style="display:block">{me.name}</b><SyncStatus /></span>
@@ -84,6 +85,7 @@ export function DesktopMain({ onJoin }) {
               {tab === 'courses' && (hasFamily ? <Courses fabRef={fab} /> : noFamily('Courses'))}
               {tab === 'menus' && (hasFamily ? <Menus /> : noFamily('Menus'))}
               {tab === 'tasks' && <Tasks fabRef={fab} focus={focus} onFocused={() => setFocus(null)} />}
+              {tab === 'board' && (hasFamily ? <Board /> : noFamily('Tableau'))}
               {tab === 'family' && <Family onJoin={onJoin} />}
             </>
           )}

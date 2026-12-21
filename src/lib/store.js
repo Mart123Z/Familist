@@ -18,6 +18,7 @@ const initial = () => ({
   menus: {},
   myTasks: [],
   famTasks: [],
+  board: [],
   pending: false,
   online: typeof navigator === 'undefined' ? true : navigator.onLine,
   error: ''
@@ -63,7 +64,7 @@ function subFamily(fid) {
   if (fid === famId) return;
   stop(unsubFam);
   famId = fid;
-  setState({ family: null, member: null, members: [], items: [], shops: [], menus: {}, famTasks: [], familyReady: !fid });
+  setState({ family: null, member: null, members: [], items: [], shops: [], menus: {}, famTasks: [], board: [], familyReady: !fid });
   if (!fid) return;
   const uid = state.user.uid;
   const f = (p) => collection(db, 'families', fid, p);
@@ -96,6 +97,10 @@ function attachFamilyData(fid, f, onErr, fromSnap) {
     const menus = {};
     s.docs.forEach((d) => { menus[d.id] = d.data(); });
     setState({ menus });
+  }, onErr));
+  unsubFam.push(onSnapshot(f('board'), meta, (s) => {
+    markPending('board', s.metadata.hasPendingWrites);
+    setState({ board: fromSnap(s).sort((a, b) => (a.z || 0) - (b.z || 0)) });
   }, onErr));
   unsubFam.push(onSnapshot(query(collection(db, 'tasks'), where('familyId', '==', fid), where('vis', '==', 'family')), meta, (s) => {
     markPending('famTasks', s.metadata.hasPendingWrites);

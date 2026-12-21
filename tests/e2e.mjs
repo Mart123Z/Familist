@@ -28,6 +28,16 @@ async function person() {
   await page.goto(URL);
   return page;
 }
+// Le bouton + est caché tant qu'un champ a le focus (clavier ouvert sur téléphone).
+const fabTask = async (page) => {
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  try {
+    await page.getByRole('button', { name: 'Ajouter : Tâche' }).click({ timeout: 5000 });
+  } catch (e) {
+    console.log('FAB', await page.evaluate(() => [document.body.className, document.activeElement && document.activeElement.outerHTML.slice(0, 150), !!document.querySelector('.fab')]));
+    throw e;
+  }
+};
 const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` });
 const step = (t) => console.log('•', t);
 const stamp = Date.now();
@@ -170,8 +180,7 @@ try {
   await a.getByLabel('Ajouter à Maison').fill('Changer l’ampoule');
   await a.getByLabel('Ajouter à Maison').press('Enter');
   await a.locator('.section.rem', { hasText: 'Maison' }).getByText('Changer l’ampoule').waitFor();
-  await a.evaluate(() => document.activeElement && document.activeElement.blur());
-  await a.getByRole('button', { name: 'Ajouter : Tâche' }).click();
+  await fabTask(a);
   await a.keyboard.type('Sortir les poubelles');
   await a.keyboard.press('Enter');
   await a.getByText('Sortir les poubelles').waitFor();
@@ -181,8 +190,7 @@ try {
   await shot(a, '07b-rappels');
   await a.getByRole('button', { name: /^Perso \d/ }).click();
   await a.getByRole('heading', { name: 'Mes tâches perso' }).waitFor();
-  await a.evaluate(() => document.activeElement && document.activeElement.blur());
-  await a.getByRole('button', { name: 'Ajouter : Tâche' }).click();
+  await fabTask(a);
   await a.keyboard.type('Rendez-vous chez le dentiste');
   await a.keyboard.press('Enter');
   await a.getByText('Rendez-vous chez le dentiste').click();
@@ -266,6 +274,38 @@ try {
   await a.getByRole('button', { name: 'Enregistrer' }).click();
   await a.locator('.row', { hasText: 'Alice' }).locator('.avatar.pic img').waitFor();
   await shot(a, '09-famille');
+
+  step('Tableau blanc : post-it, forme, dessin, gomme');
+  await a.getByRole('navigation').getByRole('button', { name: 'Tableau' }).click();
+  await a.getByRole('button', { name: 'Post-it' }).click();
+  await a.getByLabel('Texte du post-it').fill('Acheter des piles');
+  { const v = await a.locator('.bview').boundingBox(); await a.mouse.click(v.x + v.width - 15, v.y + 15); }
+  const note = a.locator('.bitem.note', { hasText: 'Acheter des piles' });
+  await note.waitFor();
+  const nb = await note.boundingBox();
+  await a.mouse.move(nb.x + 40, nb.y + 40); await a.mouse.down();
+  await a.mouse.move(nb.x + 100, nb.y + 120, { steps: 6 }); await a.mouse.up();
+  await a.waitForFunction((y) => document.querySelector('.bitem.note').getBoundingClientRect().y > y + 40, nb.y);
+  await a.getByRole('radio', { name: 'Rose' }).click();
+  await a.waitForFunction(() => getComputedStyle(document.querySelector('.bitem.note')).backgroundColor === 'rgb(255, 179, 199)');
+  await a.getByRole('button', { name: 'Forme' }).click();
+  await a.getByRole('menuitem', { name: 'Rond' }).click();
+  await a.locator('.bitem.shape ellipse').waitFor();
+  await a.getByRole('button', { name: 'Stylo' }).click();
+  const vb = await a.locator('.bview').boundingBox();
+  await a.mouse.move(vb.x + 40, vb.y + 60); await a.mouse.down();
+  await a.mouse.move(vb.x + 160, vb.y + 140, { steps: 10 }); await a.mouse.up();
+  await a.locator('.binks path[data-ink]').waitFor();
+  await shot(a, '11-tableau');
+  await b.getByRole('navigation').getByRole('button', { name: 'Tableau' }).click();
+  await b.locator('.bitem.note', { hasText: 'Acheter des piles' }).waitFor();
+  await b.locator('.binks path[data-ink]').waitFor();
+  await a.getByRole('button', { name: 'Gomme' }).click();
+  await a.mouse.move(vb.x + 30, vb.y + 100); await a.mouse.down();
+  await a.mouse.move(vb.x + 170, vb.y + 100, { steps: 14 }); await a.mouse.up();
+  await a.waitForFunction(() => !document.querySelector('.binks path[data-ink]'));
+  await b.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
+  await a.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
 
   step('Thème sombre');
   await a.getByLabel('Thème').selectOption('dark');

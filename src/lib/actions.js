@@ -220,6 +220,16 @@ export async function renameRay(shop, from, to) {
   await quiet(b.commit());
 }
 
+/* ---------- Tableau blanc ---------- */
+
+export const addBoard = (data) => {
+  const ref = doc(fcol('board'));
+  quiet(setDoc(ref, { ...data, by: uid(), at: now() }));
+  return ref.id;
+};
+export const setBoard = (id, patch) => quiet(updateDoc(fdoc('board', id), patch));
+export const delBoard = (id) => quiet(deleteDoc(fdoc('board', id)));
+
 /* ---------- Menus ---------- */
 
 export const setMenu = (date, key, text) => quiet(setDoc(fdoc('menus', date), { [key]: text.trim() }, { merge: true }));
