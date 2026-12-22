@@ -39,8 +39,10 @@ export function TaskSheet({ task, onClose, embedded }) {
   useEffect(() => {
     const el = titleRef.current;
     if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
-  }, [f.t]);
-  useEffect(() => () => { if (embedded && pending.current) pending.current(); }, []);
+  }, [f.t, embedded]);
+  const inPane = useRef(embedded);
+  inPane.current = embedded; // change quand l'iPad tourne
+  useEffect(() => () => { if (inPane.current && pending.current) pending.current(); }, []);
   useEffect(() => {
     if (embedded) return undefined;
     const k = (e) => e.key === 'Escape' && close();

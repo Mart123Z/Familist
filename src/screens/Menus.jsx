@@ -5,7 +5,7 @@ import { ymd, addDays, weekStart, dayName, shortDate } from '../lib/util.js';
 import { Sheet, usePref, Avatar } from '../ui/common.jsx';
 import { Back, Next, Info } from '../ui/icons.jsx';
 import { Dishes, DishDetails, DishTags, findDish, searchDishes, hasInfo, dishMeta, slotTag, hasTag } from './Dishes.jsx';
-import { useDesktop, DeskHead } from '../ui/desk.jsx';
+import { useDesktop, useWide, tapWord, DeskHead } from '../ui/desk.jsx';
 
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const range = (a, b) => (a.getMonth() === b.getMonth()
@@ -86,6 +86,7 @@ function Week({ seg }) {
   });
   const label = { m: 'Midi', s: 'Soir' };
   const desk = useDesktop();
+  const wide = useWide();
   const open = (x, k) => setEdit({ id: x.id, k, v: x[k], meal: mealOf(x.doc, k), title: `${label[k]} · ${dayName(x.d)} ${shortDate(x.d)}` });
   const say = (x, k) => `${label[k]} ${dayName(x.d)} ${shortDate(x.d)} : ${x[k] || 'vide'}${peopleText(mealOf(x.doc, k), s.members)}`;
   const weekNav = (
@@ -96,13 +97,34 @@ function Week({ seg }) {
     </div>
   );
 
+  // Toute la semaine sur un seul écran (téléphone, iPad en portrait) : une ligne par jour, midi et soir côte à côte.
+  const rows = (
+    <div class="wkm" role="grid" aria-label="Menus de la semaine">
+      <div class="wkh" role="row"><span /><span>Midi</span><span>Soir</span></div>
+      {days.map((x) => (
+        <div class={'wkr' + (x.id === t0 ? ' today' : '')} role="row" key={x.id}>
+          <div class="wkd"><b>{dayName(x.d).slice(0, 3)}</b><span>{x.d.getDate()}</span></div>
+          {['m', 's'].map((k) => (
+            <button type="button" class={'wkc' + (x[k] ? '' : ' none')} key={k} onClick={() => open(x, k)}
+              aria-label={say(x, k)}>
+              {photoOf(s.dishes, x[k]) && <img class="wkphoto" src={photoOf(s.dishes, x[k])} alt="" />}
+              {hasPeople(mealOf(x.doc, k)) ? (
+                <span class="wkt"><span class="wktx">{x[k] || '+'}</span><People meal={mealOf(x.doc, k)} members={s.members} /></span>
+              ) : <span>{x[k] || '+'}</span>}
+            </button>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+
   if (desk) {
     return (
       <>
         <DeskHead title="Repas" sub="La semaine en un coup d’œil" />
         {seg}
         {weekNav}
-        <div class="weekgrid" role="grid" aria-label="Menus de la semaine">
+        {wide ? <div class="weekgrid" role="grid" aria-label="Menus de la semaine">
           <span />
           {days.map((x) => (
             <div key={x.id} class="wd"><b>{dayName(x.d)}</b><div class={x.id === t0 ? 'today' : ''}>{x.id === t0 ? 'Aujourd’hui' : shortDate(x.d)}</div></div>
@@ -118,8 +140,8 @@ function Week({ seg }) {
               </button>
             ))
           ])}
-        </div>
-        <p class="note" style="margin:0">Cliquez sur une case pour écrire le repas.</p>
+        </div> : rows}
+        <p class="note" style="margin:0">{tapWord()} une case pour écrire le repas.</p>
         {edit && <MenuSheet edit={edit} onClose={() => setEdit(null)} />}
       </>
     );
@@ -133,24 +155,7 @@ function Week({ seg }) {
         <button type="button" style="border:0;background:none;font-weight:700;padding:8px" onClick={() => setOffset(0)} aria-label="Revenir à cette semaine">{range(start, addDays(start, 6))}</button>
         <button type="button" class="iconbtn" aria-label="Semaine suivante" onClick={() => setOffset(offset + 1)}><Next /></button>
       </div>
-      {/* Toute la semaine sur un seul écran de téléphone : une ligne par jour, midi et soir côte à côte. */}
-      <div class="wkm" role="grid" aria-label="Menus de la semaine">
-        <div class="wkh" role="row"><span /><span>Midi</span><span>Soir</span></div>
-        {days.map((x) => (
-          <div class={'wkr' + (x.id === t0 ? ' today' : '')} role="row" key={x.id}>
-            <div class="wkd"><b>{dayName(x.d).slice(0, 3)}</b><span>{x.d.getDate()}</span></div>
-            {['m', 's'].map((k) => (
-              <button type="button" class={'wkc' + (x[k] ? '' : ' none')} key={k} onClick={() => open(x, k)}
-                aria-label={say(x, k)}>
-                {photoOf(s.dishes, x[k]) && <img class="wkphoto" src={photoOf(s.dishes, x[k])} alt="" />}
-                {hasPeople(mealOf(x.doc, k)) ? (
-                  <span class="wkt"><span class="wktx">{x[k] || '+'}</span><People meal={mealOf(x.doc, k)} members={s.members} /></span>
-                ) : <span>{x[k] || '+'}</span>}
-              </button>
-            ))}
-          </div>
-        ))}
-      </div>
+      {rows}
       {edit && <MenuSheet edit={edit} onClose={() => setEdit(null)} />}
     </>
   );

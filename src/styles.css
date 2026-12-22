@@ -340,7 +340,9 @@ select.input { appearance: none; -webkit-appearance: none; background-image: url
   .authintro p.small { font-size: 13px; color: #a9a9b0; }
   .authwrap .welcome { align-self: center; justify-self: center; width: 100%; max-width: 440px; min-height: 0; margin: 40px 24px; padding: 32px !important; background: var(--card); border-radius: 24px; gap: 16px !important; }
   .authwrap .welcome .foot { margin-top: 4px; }
+}
 
+@media (min-width: 1024px), (min-width: 700px) and (min-height: 600px) {
   /* Structure : menu à gauche */
   .deskshell { display: grid; grid-template-columns: 248px minmax(0, 1fr); height: 100%; }
   .sidebar { background: var(--nav); border-right: 1px solid var(--nav-border); padding: 24px 16px; display: flex; flex-direction: column; gap: 28px; overflow-y: auto; }
@@ -430,7 +432,7 @@ select.input { appearance: none; -webkit-appearance: none; background-image: url
   .toast { bottom: 32px; }
   button:not(:disabled):hover { filter: brightness(0.97); }
 }
-@media (max-width: 1023px) {
+@media (max-width: 699px), (max-width: 1023px) and (max-height: 599px) {
   .famgrid, .famcol { display: contents; }
   /* Sans ce réglage, les cartes de Famille se tassaient et coupaient leur contenu sur téléphone. */
   .famcol > * { flex-shrink: 0; }
@@ -570,7 +572,7 @@ body.sort-drop [data-sortrow] { transition: none; }
 .ntext { width: 100%; height: 100%; font: inherit; font-size: 17px; font-weight: 600; line-height: 1.3; color: #1d1d1f; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; background: none; border: 0; outline: 0; resize: none; padding: 0; }
 .nph { color: rgba(0,0,0,.35); font-weight: 500; font-size: 14px; }
 .bresize { position: absolute; right: -12px; bottom: -12px; width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 2.5px solid #2457FF; touch-action: none; cursor: nwse-resize; }
-@media (min-width: 1024px) { .bview { height: calc(100vh - 230px); } }
+@media (min-width: 1024px), (min-width: 700px) and (min-height: 600px) { .bview { height: calc(100vh - 230px); } }
 .sortline { position: fixed; display: none; height: 4px; border-radius: 2px; background: var(--accent); z-index: 999; pointer-events: none; box-shadow: 0 0 0 2px var(--card); }
 .task .grip { margin: -12px 0 -12px -12px; width: 36px; }
 .remh .grip { margin-left: -8px; width: 32px; align-self: center; }
@@ -739,3 +741,81 @@ body.sort-cats .section.rem > .card { display: none; }
 .tagname span { font-size: 13px; color: var(--muted); }
 .tagsure { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; flex: 1; font-size: 14px; }
 .tagsure span { flex: 1 1 100%; }
+
+/* ---------- Tablette (iPad) : version ordinateur, resserrée ---------- */
+/* Rail d'icônes à gauche. Un iPad 13 pouces en paysage fait 1366 px : on le reconnaît à son écran tactile. */
+@media (min-width: 700px) and (max-width: 1199px) and (min-height: 600px), (min-width: 1024px) and (max-width: 1199px), (min-width: 1200px) and (max-width: 1400px) and (pointer: coarse) {
+  .deskshell { grid-template-columns: calc(84px + env(safe-area-inset-left)) minmax(0, 1fr); }
+  .sidebar { padding: calc(18px + env(safe-area-inset-top)) 8px calc(16px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)); gap: 20px; align-items: stretch; }
+  .sidebar .brand { justify-content: center; padding: 0; }
+  .sidebar .brand > span:last-child, .sidefoot .tip, .me b { display: none !important; }
+  .sidenav { gap: 6px; }
+  .sidenav button { position: relative; flex-direction: column; justify-content: center; gap: 4px; padding: 9px 2px; min-height: 56px; font-size: 12px; text-align: center; }
+  .sidenav button > span:not(.cnt) { flex: none !important; }
+  .sidenav .cnt, .sidenav button[aria-current='page'] .cnt { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-size: 11px; line-height: 18px; }
+  .me { flex-direction: column; gap: 6px; padding: 6px 0; }
+  .me > span:last-child { flex: none !important; }
+  /* Synchronisation : la pastille seule (le texte reste lu par VoiceOver). */
+  .me .sync { font-size: 0; gap: 0; }
+
+  .deskmain { padding: calc(22px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) 24px; gap: 16px; }
+  .deskmain h1.title { font-size: 26px; }
+  .deskhead { align-items: center; gap: 12px; }
+  .deskhead .sub { font-size: 14px; }
+  .desksearch { width: 210px; }
+  /* 16 px au moins : en dessous, Safari zoome sur la page dès qu'on touche le champ. */
+  .desksearch input { font-size: 16px; padding: 9px 0; }
+  .deskbtn { padding: 10px 14px; font-size: 14px; min-height: 44px; }
+  .deskmain .install { padding: 10px 14px; }
+
+  /* Courses */
+  .deskmain .two { gap: 18px; }
+  .deskmain .catpanel { padding: 14px; }
+  .deskmain .two .row { gap: 10px; padding: 0 12px; }
+  .deskmain .two .missbtn { margin-right: 0; }
+
+  /* Repas : le choix Semaine / Plats et « Nouveau plat » gardent leur taille */
+  .deskmain > .seg.mini { align-self: flex-start; }
+  .deskmain > .btn.ghost { align-self: flex-start; padding: 10px 18px; border-radius: 12px; font-size: 15px; }
+  .deskmain .weekgrid { grid-template-columns: 40px repeat(7, minmax(0, 1fr)); gap: 8px; }
+  .deskmain .wcell { padding: 10px; font-size: 14px; }
+  .dishgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; background: none; border-radius: 0; overflow: visible; }
+  .dishgrid .dishrow { background: var(--card); border: 0; border-radius: 16px; }
+  .deskmain .wkr { min-height: 84px; }
+  .deskmain .wkh, .deskmain .wkr { grid-template-columns: 72px 1fr 1fr; }
+  .deskmain .wkc { font-size: 15px; gap: 12px; padding: 8px 12px; }
+  .deskmain .wkphoto { width: 56px; height: 56px; border-radius: 10px; }
+
+  /* Tableau : il occupe toute la hauteur qui reste */
+  .deskmain .bview { flex: 1 0 0; height: auto; min-height: 340px; }
+}
+/* Tâches : listes et tri sur une ligne, au-dessus des tâches et de la fiche. */
+@media (min-width: 700px) and (max-width: 1299px) and (min-height: 600px) and (pointer: coarse), (min-width: 700px) and (max-width: 1199px) and (min-height: 600px), (min-width: 1024px) and (max-width: 1199px) {
+  .deskmain .three { grid-template-columns: minmax(0, 1fr) minmax(360px, 42%); gap: 16px; }
+  .deskmain .side3 { grid-column: 1 / -1; position: static; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px !important; }
+  .side3 .section { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .side3 h2.cap { display: none; }
+  .side3 .listbtn { padding: 8px 14px; border-radius: 22px; font-size: 15px; min-height: 44px; margin: 0; gap: 8px; }
+  .side3 .sortbtn { padding: 8px 10px; font-size: 14px; min-height: 40px; }
+}
+/* iPad en portrait */
+@media (min-width: 700px) and (max-width: 1023px) and (min-height: 600px) {
+  .deskmain .three { grid-template-columns: minmax(0, 1fr); }
+  .deskmain .famgrid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .deskhead, .deskactions { flex-wrap: nowrap; }
+  .deskhead > :first-child { flex: 1 0 auto; max-width: 60%; }
+  .deskactions { min-width: 0; }
+  .deskbtn { flex: none; }
+  .desksearch { flex: 0 1 196px; min-width: 110px; gap: 8px; padding: 0 10px; }
+  .desksearch input { text-overflow: ellipsis; }
+  .catpanel .shophead .link { text-align: right; }
+  .deskmain .two { gap: 14px; }
+  .deskmain .two .row { gap: 8px; }
+  /* Fiche d'une tâche : une fenêtre au centre plutôt qu'une page entière */
+  .page { display: grid; place-items: center; padding: 32px; }
+  .page .inner { width: 100%; max-width: 600px; min-height: 0; margin: 0; padding: 20px; border-radius: 24px; }
+  /* Connexion et famille : une carte au centre */
+  .authwrap { display: grid; place-items: center; min-height: 100%; }
+  .authwrap .welcome { width: 100%; max-width: 480px; min-height: 0; margin: 40px 24px; padding: 36px !important; background: var(--card); border-radius: 24px; }
+  .authwrap .welcome .foot { margin-top: 4px; }
+}

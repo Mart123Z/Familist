@@ -3,26 +3,42 @@ import { createContext } from 'preact';
 import { useContext, useEffect, useState } from 'preact/hooks';
 import { Plus, Search } from './icons.jsx';
 
-const MQ = '(min-width: 1024px)';
+// Ordinateur et iPad (portrait compris). Un téléphone couché est large mais peu haut : il garde la version téléphone.
+// Les mêmes seuils sont dans styles.css.
+const BIG = '(min-width: 1024px), (min-width: 700px) and (min-height: 600px)';
+const WIDE = '(min-width: 1024px)';
 
-/** Vrai sur un grand écran (ordinateur, tablette en paysage). */
-export function useDesktop() {
-  const [d, setD] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(MQ).matches);
-  useEffect(() => {
-    const m = matchMedia(MQ);
-    const f = () => setD(m.matches);
-    m.addEventListener('change', f);
-    return () => m.removeEventListener('change', f);
-  }, []);
-  return d;
+/** Suit un seuil d'écran. Un seul écouteur prévient tous les composants en même temps : quand l'iPad tourne,
+ *  aucun écran ne s'affiche avec l'ancienne disposition autour de lui. */
+function watch(query) {
+  const m = typeof matchMedia !== 'undefined' ? matchMedia(query) : { matches: false, addEventListener() {} };
+  const subs = new Set();
+  m.addEventListener('change', () => subs.forEach((f) => f(m.matches)));
+  return () => {
+    const [d, setD] = useState(m.matches);
+    useEffect(() => {
+      subs.add(setD);
+      setD(m.matches);
+      return () => subs.delete(setD);
+    }, []);
+    return d;
+  };
 }
+
+/** Vrai sur un grand écran (ordinateur, tablette). */
+export const useDesktop = watch(BIG);
+/** Vrai si l'écran est assez large pour la semaine en grille et la fiche à côté des tâches (pas un iPad en portrait). */
+export const useWide = watch(WIDE);
+
+/** « Touchez » sur un écran tactile, « Cliquez » à la souris. */
+export const tapWord = () => (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 'Touchez' : 'Cliquez sur');
 
 /** Donne aux écrans la recherche globale et le bouton « Nouveau » de l'en-tête. */
 export const DeskCtx = createContext(null);
 
 /** En-tête d'un écran sur ordinateur : titre à gauche, recherche et boutons à droite. */
 export function DeskHead({ title, sub, actions }) {
-  const ctx = useContext(DeskCtx);
+  const ctx = useContext(DeskCtx) || { query: '', setQuery() {} };
   return (
     <header class="deskhead">
       <div style="min-width:0">

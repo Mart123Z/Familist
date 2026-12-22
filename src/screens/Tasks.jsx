@@ -8,7 +8,7 @@ import { CheckBtn, Avatar, usePref, Prompt, Confirm, Sheet, toast } from '../ui/
 import { Lock, Grip } from '../ui/icons.jsx';
 import { TaskSheet } from './TaskSheet.jsx';
 import { SwipeRow } from '../ui/swipe.jsx';
-import { useDesktop, DeskHead } from '../ui/desk.jsx';
+import { useDesktop, useWide, tapWord, DeskHead } from '../ui/desk.jsx';
 
 export function Tasks({ fabRef, focus, onFocused }) {
   const s = useStore();
@@ -30,6 +30,7 @@ export function Tasks({ fabRef, focus, onFocused }) {
   const [newList, setNewList] = useState(false);
   const [editList, setEditList] = useState(false);
   const desk = useDesktop();
+  const wide = useWide();
   // Ouvrir une tâche trouvée par la recherche (version ordinateur).
   useEffect(() => {
     if (!focus) return;
@@ -363,10 +364,11 @@ export function Tasks({ fabRef, focus, onFocused }) {
             </section>
           </div>
           <div class="pane mid3">{tasksView}</div>
-          <div class="pane detail3">
+          {/* iPad en portrait : pas de colonne, la même fiche s'ouvre en fenêtre (la saisie survit à la rotation). */}
+          <div class="pane detail3" style={wide ? null : 'display:none'}>
             {open
-              ? <TaskSheet key={open.id || 'new'} task={open} embedded onClose={() => setOpen(null)} onCreated={(t) => setOpen(t)} />
-              : <div class="muted" style="margin:auto;text-align:center;padding:40px 20px">Cliquez sur une tâche pour voir son détail ici.</div>}
+              ? <TaskSheet key={open.id || 'new'} task={open} embedded={wide} onClose={() => setOpen(null)} onCreated={(t) => setOpen(t)} />
+              : <div class="muted" style="margin:auto;text-align:center;padding:40px 20px">{tapWord()} une tâche pour voir son détail ici.</div>}
           </div>
         </div>
         {dialogs}

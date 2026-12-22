@@ -8,7 +8,7 @@ import { Avatar, Sheet, Confirm, Prompt, toast, PhotoInput, Name, NAME_FONTS, NA
 const frameName = (k) => (FRAMES.find(([x]) => x === k) || [])[1];
 const EMOJIS = ['😀', '😎', '🥳', '🤓', '😺', '🐶', '🐻', '🐼', '🦊', '🐯', '🦁', '🐸', '🐵', '🦄', '🐙', '🐝', '🌸', '🌻', '⭐', '🔥', '⚽', '🎸', '🚀', '🍕'];
 import { Next } from '../ui/icons.jsx';
-import { canInstall, install } from '../lib/install.js';
+import { canInstall, install, isIOS, isAndroid } from '../lib/install.js';
 import { useDesktop, DeskHead } from '../ui/desk.jsx';
 import { driveConfigured } from '../lib/driveAuth.js';
 import { DriveSettings } from '../ui/Drive.jsx';
@@ -119,7 +119,7 @@ export function Family({ onJoin }) {
           </select>
         </label>
         <button type="button" class="setting" onClick={() => (canInstall() ? install() : setHelp(true))}>
-          <span>{desk ? 'Installer l’app sur l’ordinateur' : 'Installer sur l’écran d’accueil'}</span><Next style="color:var(--muted)" />
+          <span>{desk && !isIOS() && !isAndroid() ? 'Installer l’app sur l’ordinateur' : 'Installer sur l’écran d’accueil'}</span><Next style="color:var(--muted)" />
         </button>
         {driveConfigured && (
           <button type="button" class="setting" onClick={() => setDrv(true)}>
