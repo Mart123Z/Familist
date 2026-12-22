@@ -213,6 +213,22 @@ try {
   await a.getByRole('button', { name: 'Ingrédients et recette : Lasagnes de Mamie' }).waitFor();
   await a.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
   await a.locator('.wkr', { hasText: 'Lasagnes de Mamie' }).locator('.wkphoto').waitFor();
+  step('Repas : qui cuisine, qui mange, invités');
+  await a.locator('.wkr', { hasText: 'Lasagnes de Mamie' }).locator('.wkc', { hasText: 'Lasagnes de Mamie' }).click();
+  await a.getByRole('group', { name: 'Qui cuisine ?' }).getByRole('button', { name: 'Alice' }).click();
+  await a.getByRole('button', { name: 'Tout le monde' }).click();
+  await a.getByRole('button', { name: 'Un invité de plus' }).click();
+  await a.getByText('Qui mange ? · 2 personnes').waitFor();
+  await shot(a, '06d-qui-mange');
+  await a.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+  await a.locator('.wkr', { hasText: 'Lasagnes de Mamie' }).locator('.pplone.cook').waitFor();
+  assert.equal(await a.locator('.wkr', { hasText: 'Lasagnes de Mamie' }).locator('.ppln').textContent(), '2');
+  await a.getByRole('button', { name: /Lasagnes de Mamie, cuisine : Alice, 2 personnes/ }).waitFor();
+  {
+    const box = await a.locator('.wkr').last().boundingBox();
+    assert.ok(box.y + box.height <= 844 - 70, 'dimanche toujours visible sans défiler : ' + (box.y + box.height));
+  }
+  await shot(a, '06e-semaine');
 
   step('Tâches : famille, perso partagée');
   await a.getByRole('navigation').getByRole('button', { name: 'Tâches' }).click();

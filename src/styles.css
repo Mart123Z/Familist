@@ -672,3 +672,26 @@ body.sort-cats .section.rem > .card { display: none; }
 @media (max-height: 700px) { .wkphoto { width: 30px; height: 30px; } }
 .mainbadge { position: absolute; left: 4px; bottom: 4px; background: var(--strong); color: var(--strong-ink); font-size: 10px; font-weight: 700; border-radius: 6px; padding: 2px 5px; }
 .viewer .bar { flex-wrap: wrap; justify-content: center; max-width: calc(100% - 24px); }
+/* Qui cuisine, qui mange */
+.avatar.xs { width: 20px; height: 20px; font-size: 10px; }
+.avatar.xs.emo { font-size: 13px; }
+.wkt { display: flex !important; flex-direction: column; gap: 4px; min-width: 0; overflow: visible !important; }
+.wkt .wktx { -webkit-line-clamp: 2; }
+.ppl { display: flex !important; align-items: center; gap: 6px; overflow: visible !important; }
+.pplav { display: flex !important; overflow: visible !important; }
+.pplone { display: block !important; margin-left: -5px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--card); overflow: visible !important; }
+.pplone:first-child { margin-left: 0; }
+.pplone.cook { box-shadow: 0 0 0 1.5px var(--card), 0 0 0 3px var(--accent); }
+.pplone .avatar { display: grid; }
+.pplmore, .ppln { display: block !important; font-size: 11px; font-weight: 700; color: var(--muted); }
+.pplmore { margin-left: 3px; }
+.ppln { background: var(--soft); border-radius: 8px; padding: 1px 6px; }
+.wcell .ppl { margin-top: auto; }
+.wcell .avatar.xs { width: 24px; height: 24px; font-size: 11px; }
+.picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick { display: flex; align-items: center; gap: 8px; border: 1.5px solid var(--border); background: var(--card); border-radius: 22px; padding: 6px 12px 6px 6px; min-height: 40px; font-weight: 600; font-size: 14px; }
+.pick[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+.lblrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.lblrow .lbl { font-size: 14px; font-weight: 600; color: var(--muted); }
+.lblrow .link { padding: 4px 0; }
+.qtyrow { margin-top: 4px; }
