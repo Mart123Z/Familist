@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { frameUrl } from '../lib/frames.js';
 import { useStore, setState } from '../lib/store.js';
 import { compressImage, initial } from '../lib/util.js';
+import { photoInfo } from '../lib/photo.js';
+import { keepOriginal } from '../lib/drive.js';
+import { FullPhoto } from './Drive.jsx';
 import { Check, Camera } from './icons.jsx';
 import { useBackClose } from '../lib/back.js';
 import { createPortal } from 'preact/compat';
@@ -101,14 +104,18 @@ function FileField({ camera, disabled, onFile }) {
  * Bouton « + » pour ajouter une photo.
  * Sur téléphone, il propose « Prendre une photo » ou « Choisir dans la galerie » :
  * depuis Android 14, un simple champ « image » n'ouvre que la galerie, sans l'appareil photo.
+ * `keep` : garder aussi l'original, pour l'envoyer dans Google Drive.
  */
-export function PhotoInput({ onPhoto, children, class: cls = 'addphoto', label = 'Ajouter une photo', size = 1024 }) {
+export function PhotoInput({ onPhoto, children, class: cls = 'addphoto', label = 'Ajouter une photo', size = 1024, keep }) {
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState(false);
   const take = async (f) => {
     setMenu(false);
     setBusy(true);
-    try { onPhoto(await compressImage(f, size)); } catch (err) { toast(err.message); }
+    try {
+      const preview = await compressImage(f, size);
+      onPhoto(keep ? await keepOriginal(f, preview) : preview);
+    } catch (err) { toast(err.message); }
     setBusy(false);
   };
   if (!touch()) {
@@ -134,12 +141,15 @@ export function PhotoInput({ onPhoto, children, class: cls = 'addphoto', label =
   );
 }
 
-/** Affiche une photo en grand, avec un bouton pour la retirer. */
+/** Affiche une photo en grand (un appui l'agrandit), avec un bouton pour la retirer. */
 export function PhotoViewer({ src, onClose, onRemove, extra }) {
   useBackClose(onClose);
+  const [big, setBig] = useState(false);
+  const { up, drive } = photoInfo(src);
+  const img = (url) => <img src={url} alt="" class={big ? 'big' : ''} onClick={() => setBig(!big)} />;
   return (
-    <div class="viewer" role="dialog" aria-modal="true" aria-label="Photo" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <img src={src} alt="" />
+    <div class={'viewer' + (big ? ' zoomed' : '')} role="dialog" aria-modal="true" aria-label="Photo" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      {up || drive ? <FullPhoto src={src}>{img}</FullPhoto> : img(src)}
       <div class="bar">
         {extra}
         {onRemove && <button type="button" class="btn red small" onClick={() => { onRemove(); onClose(); }}>Retirer la photo</button>}

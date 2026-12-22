@@ -7,6 +7,7 @@ import { timeAgo } from '../lib/util.js';
 import { Avatar, Name, CheckBtn, PhotoInput, PhotoViewer, Confirm, toast } from '../ui/common.jsx';
 import { Back, Send, Trash } from '../ui/icons.jsx';
 import { useBackClose } from '../lib/back.js';
+import { addLeaveGuard } from '../lib/driveAuth.js';
 
 const MAX_PHOTOS = 4;
 
@@ -62,6 +63,11 @@ export function TaskSheet({ task, onClose, embedded }) {
   useBackClose(() => close(), !embedded);
   // Sur ordinateur, la fiche est dans la colonne de droite : on enregistre en changeant de tâche.
   pending.current = editable && dirty && f.t.trim() ? save : null;
+
+  // Aller chez Google change de page sur iPhone : la saisie en cours est enregistrée avant.
+  const guard = useRef();
+  guard.current = () => !(editable && dirty) || save();
+  useEffect(() => addLeaveGuard(() => guard.current()), []);
 
   const heading = !t0.id ? 'Nouvelle tâche'
     : t0.fam ? 'Tâche de la famille'
@@ -147,7 +153,7 @@ export function TaskSheet({ task, onClose, embedded }) {
             {f.photos.map((p, i) => (
               <button type="button" class="photo" key={i} aria-label={'Voir la photo ' + (i + 1)} onClick={() => setView(i)}><img src={p} alt="" /></button>
             ))}
-            {editable && f.photos.length < MAX_PHOTOS && <PhotoInput onPhoto={(p) => set({ photos: [...f.photos, p] })}>+</PhotoInput>}
+            {editable && f.photos.length < MAX_PHOTOS && <PhotoInput keep onPhoto={(p) => set({ photos: [...f.photos, p] })}>+</PhotoInput>}
           </div>
         </section>
 

@@ -670,6 +670,16 @@ body.sort-cats .section.rem > .card { display: none; }
 .wcell { flex-direction: column; gap: 8px; }
 .wphoto { width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; object-fit: cover; }
 @media (max-height: 700px) { .wkphoto { width: 30px; height: 30px; } }
+.viewer img { cursor: zoom-in; }
+.viewer.zoomed { display: block; overflow: auto; padding: 0; }
+.viewer.zoomed img { max-width: none; max-height: none; width: max(220vw, 100%); border-radius: 0; cursor: zoom-out; display: block; }
+.viewer.zoomed .bar { position: fixed; left: 50%; transform: translateX(-50%); width: max-content; }
+.viewer.zoomed .full { position: fixed; }
+.viewer .full { position: absolute; top: calc(16px + env(safe-area-inset-top)); left: 16px; right: 16px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: center; text-align: center; color: #fff; font-size: 14px; line-height: 1.4; }
+.viewer a.btn { text-decoration: none; }
+.drivebar { flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.drivebar .acts { display: flex; gap: 14px; align-items: center; margin-left: auto; }
+.drivefacts { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; line-height: 1.45; }
 .mainbadge { position: absolute; left: 4px; bottom: 4px; background: var(--strong); color: var(--strong-ink); font-size: 10px; font-weight: 700; border-radius: 6px; padding: 2px 5px; }
 .viewer .bar { flex-wrap: wrap; justify-content: center; max-width: calc(100% - 24px); }
 /* Qui cuisine, qui mange */

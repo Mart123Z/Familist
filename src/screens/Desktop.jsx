@@ -7,6 +7,7 @@ import { parseYmd, dayName, shortDate } from '../lib/util.js';
 import { usePref, Toast, Avatar, SyncStatus, Name } from '../ui/common.jsx';
 import { Tab, Logo } from '../ui/icons.jsx';
 import { InstallBanner } from '../ui/InstallBanner.jsx';
+import { DriveBanner } from '../ui/Drive.jsx';
 import { DeskCtx, DeskHead } from '../ui/desk.jsx';
 import { Courses, norm } from './Courses.jsx';
 import { Menus } from './Menus.jsx';
@@ -80,6 +81,7 @@ export function DesktopMain({ onJoin }) {
         <main class="deskmain">
           {s.error && <div class="banner" role="alert">{s.error}</div>}
           <InstallBanner />
+          {tab !== 'board' && <DriveBanner />}
           {query ? <SearchResults query={query} onTask={(t) => { setFocus(t); go('tasks'); }} onMenus={() => go('menus')} /> : (
             <>
               {tab === 'courses' && (hasFamily ? <Courses fabRef={fab} /> : noFamily('Courses'))}

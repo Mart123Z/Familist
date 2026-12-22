@@ -14,6 +14,7 @@ import { Family } from './screens/Family.jsx';
 import { Board } from './screens/Board.jsx';
 import { InstallBanner } from './ui/InstallBanner.jsx';
 import { useDesktop } from './ui/desk.jsx';
+import { DriveBanner, DriveLayer } from './ui/Drive.jsx';
 import { DesktopMain } from './screens/Desktop.jsx';
 
 const TABS = [['courses', 'Courses'], ['menus', 'Repas'], ['tasks', 'Tâches'], ['board', 'Tableau'], ['family', 'Famille']];
@@ -73,7 +74,7 @@ export function App() {
 
 function Shell({ onJoin }) {
   const desk = useDesktop();
-  return desk ? <DesktopMain onJoin={onJoin} /> : <Main onJoin={onJoin} />;
+  return <>{desk ? <DesktopMain onJoin={onJoin} /> : <Main onJoin={onJoin} />}<DriveLayer /></>;
 }
 
 function Main({ onJoin }) {
@@ -97,6 +98,7 @@ function Main({ onJoin }) {
       <main class="scroll" ref={scroller}>
         {s.error && <div class="banner" role="alert">{s.error}</div>}
         <InstallBanner />
+        {tab !== 'board' && <DriveBanner />}
         {tab === 'courses' && (hasFamily ? <Courses fabRef={fab} /> : <><h1 class="title">Courses</h1>{noFamily}</>)}
         {tab === 'menus' && (hasFamily ? <Menus /> : <><h1 class="title">Repas</h1>{noFamily}</>)}
         {tab === 'tasks' && <Tasks fabRef={fab} />}

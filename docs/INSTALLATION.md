@@ -83,6 +83,31 @@ Vous pouvez ensuite supprimer le fichier `.json` de votre ordinateur.
    - **iPhone** : Safari › bouton Partager › **Sur l’écran d’accueil**.
    - **Android** : Chrome › menu › **Installer l’application**.
 
+## Étape 7 : photos et sauvegarde dans Google Drive
+
+Tout se passe dans la console Google Cloud du **même projet** que Firebase. C'est gratuit, sans compte de facturation.
+
+1. Activez l’API Drive : <https://console.cloud.google.com/apis/library/drive.googleapis.com>, choisissez le projet, **Activer**.
+   Faites de même pour le sélecteur de fichiers : <https://console.cloud.google.com/apis/library/picker.googleapis.com>.
+2. Ouvrez <https://console.cloud.google.com/auth/clients> et cliquez sur le client **Web client (auto created by Google Service)**.
+   Dans **URI de redirection autorisés**, ajoutez (sans toucher à celle qui existe) :
+   - `https://VOTRE-PROJET.firebaseapp.com/drive.html`
+   - `https://mart123z.github.io/Familist/drive.html` si vous utilisez aussi GitHub Pages.
+   L’ID de ce client doit être celui de `driveClientId` dans [`src/config.js`](../src/config.js).
+3. Ouvrez <https://console.cloud.google.com/auth/audience>. L’état de publication doit être **En production**.
+   En mode « Test », seuls les comptes ajoutés à la main peuvent se relier, et leur accord expire au bout de 7 jours.
+4. Ouvrez <https://console.cloud.google.com/auth/scopes> et ajoutez l’autorisation `.../auth/drive.file`.
+   Elle est classée « non sensible » par Google : pas d’examen de sécurité à passer.
+
+Pour désactiver Google Drive dans l’application, videz `driveClientId`.
+
+Ce qu’il faut savoir :
+
+- L’accès donné par Google dure environ une heure. Ensuite, un appui le rouvre. Rien ne part vers Drive quand l’application est fermée.
+- Chaque membre doit autoriser une fois, dans le sélecteur de Google, les photos ajoutées par les autres.
+- Quand un membre part, chacun lui retire l’accès à ses photos à la prochaine ouverture de Familist avec Drive relié.
+- Familist ne supprime jamais un fichier du Drive. Une photo retirée d’une fiche partagée va dans « Privé/Retirées ».
+
 ---
 
 ## Variante : site sur GitHub Pages
@@ -119,5 +144,6 @@ npm run emulators          # émulateurs Firebase (Java 25 nécessaire), dans un
 npm run dev:emu            # l'application sur http://localhost:5173, reliée aux émulateurs
 npm run test:rules         # tests des règles de sécurité
 npm run test:e2e           # parcours complet à deux personnes dans Chromium (Playwright)
+npm run test:drive         # Google Drive de bout en bout, avec un faux Google
 npm run build              # version de production dans dist/
 ```

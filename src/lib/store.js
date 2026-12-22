@@ -21,6 +21,8 @@ const initial = () => ({
   famTasks: [],
   board: [],
   pending: false,
+  loaded: {}, // collections reçues au moins une fois du serveur
+  drive: { on: false, waiting: 0, busy: false }, // Google Drive (lib/drive.js)
   online: typeof navigator === 'undefined' ? true : navigator.onLine,
   error: ''
 });
@@ -29,6 +31,8 @@ let state = initial();
 const listeners = new Set();
 const emit = () => listeners.forEach((l) => l(state));
 export const getState = () => state;
+/** Appelle `f(state)` à chaque changement, hors des écrans. */
+export const subscribe = (f) => { listeners.add(f); return () => listeners.delete(f); };
 export function setState(patch) {
   state = { ...state, ...patch };
   emit();
@@ -52,6 +56,10 @@ const markPending = (key, v) => {
   if (p !== state.pending) setState({ pending: p });
 };
 
+const markLoaded = (key, snap) => {
+  if (!snap.metadata.fromCache && !state.loaded[key]) setState({ loaded: { ...state.loaded, [key]: true } });
+};
+
 const errMsg = (e) => (e && e.code === 'permission-denied'
   ? 'Accès refusé par les règles Firestore. Vérifiez qu’elles sont bien publiées (guide, étape 4).'
   : 'Connexion impossible : ' + ((e && (e.code || e.message)) || 'erreur inconnue'));
@@ -65,7 +73,7 @@ function subFamily(fid) {
   if (fid === famId) return;
   stop(unsubFam);
   famId = fid;
-  setState({ family: null, member: null, members: [], items: [], shops: [], menus: {}, dishes: [], famTasks: [], board: [], familyReady: !fid });
+  setState({ family: null, member: null, members: [], items: [], shops: [], menus: {}, dishes: [], famTasks: [], board: [], familyReady: !fid, loaded: { myTasks: state.loaded.myTasks } });
   if (!fid) return;
   const uid = state.user.uid;
   const f = (p) => collection(db, 'families', fid, p);
@@ -89,9 +97,9 @@ function subFamily(fid) {
 function syncAvatar() {
   const p = state.profile, m = state.member, fid = p && p.familyId;
   if (!p || !m || !fid || m.id !== (state.user && state.user.uid)) return;
-  const av = p.av || '', nf = p.nf || '', nc = p.nc || '', fr = p.fr || '';
-  if ((m.av || '') !== av || (m.nf || '') !== nf || (m.nc || '') !== nc || (m.fr || '') !== fr || (p.name && m.name !== p.name)) {
-    updateDoc(doc(db, 'families', fid, 'members', m.id), { av, nf, nc, fr, name: p.name || m.name }).catch(() => {});
+  const av = p.av || '', nf = p.nf || '', nc = p.nc || '', fr = p.fr || '', gd = p.gd || '';
+  if ((m.av || '') !== av || (m.nf || '') !== nf || (m.nc || '') !== nc || (m.fr || '') !== fr || (m.gd || '') !== gd || (p.name && m.name !== p.name)) {
+    updateDoc(doc(db, 'families', fid, 'members', m.id), { av, nf, nc, fr, gd, name: p.name || m.name }).catch(() => {});
   }
 }
 
@@ -99,9 +107,13 @@ function attachFamilyData(fid, f, onErr, fromSnap) {
   if (famId !== fid) return;
   const meta = { includeMetadataChanges: true };
   unsubFam.push(onSnapshot(doc(db, 'families', fid), (s) => setState({ family: s.exists() ? { id: s.id, ...s.data() } : null }), onErr));
-  unsubFam.push(onSnapshot(f('members'), (s) => setState({ members: fromSnap(s).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0)) }), onErr));
+  unsubFam.push(onSnapshot(f('members'), { includeMetadataChanges: true }, (s) => {
+    markLoaded('members', s);
+    setState({ members: fromSnap(s).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0)) });
+  }, onErr));
   unsubFam.push(onSnapshot(f('items'), meta, (s) => {
     markPending('items', s.metadata.hasPendingWrites);
+    markLoaded('items', s);
     setState({ items: fromSnap(s).sort((a, b) => (a.ord || 0) - (b.ord || 0)) });
   }, onErr));
   unsubFam.push(onSnapshot(f('shops'), (s) => setState({ shops: fromSnap(s).sort((a, b) => (a.ord || 0) - (b.ord || 0)) }), onErr));
@@ -112,15 +124,17 @@ function attachFamilyData(fid, f, onErr, fromSnap) {
     setState({ menus });
   }, onErr));
   // Plats de la famille (nom, ingrédients, recette), triés par nom.
-  unsubFam.push(onSnapshot(f('dishes'), (s) => setState({
-    dishes: fromSnap(s).sort((a, b) => (a.n || '').localeCompare(b.n || '', 'fr', { sensitivity: 'base' }))
-  }), onErr));
+  unsubFam.push(onSnapshot(f('dishes'), { includeMetadataChanges: true }, (s) => {
+    markLoaded('dishes', s);
+    setState({ dishes: fromSnap(s).sort((a, b) => (a.n || '').localeCompare(b.n || '', 'fr', { sensitivity: 'base' })) });
+  }, onErr));
   unsubFam.push(onSnapshot(f('board'), meta, (s) => {
     markPending('board', s.metadata.hasPendingWrites);
     setState({ board: fromSnap(s).sort((a, b) => (a.z || 0) - (b.z || 0)) });
   }, onErr));
   unsubFam.push(onSnapshot(query(collection(db, 'tasks'), where('familyId', '==', fid), where('vis', '==', 'family')), meta, (s) => {
     markPending('famTasks', s.metadata.hasPendingWrites);
+    markLoaded('famTasks', s);
     setState({ famTasks: fromSnap(s) });
   }, onErr));
 }
@@ -150,6 +164,7 @@ export function startStore() {
     }, (e) => setState({ profileReady: true, error: errMsg(e) })));
     unsubUser.push(onSnapshot(query(collection(db, 'tasks'), where('owner', '==', user.uid)), { includeMetadataChanges: true }, (s) => {
       markPending('myTasks', s.metadata.hasPendingWrites);
+      markLoaded('myTasks', s);
       setState({ myTasks: s.docs.map((d) => ({ id: d.id, ...d.data() })) });
     }, (e) => setState({ error: errMsg(e) })));
   });

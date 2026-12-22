@@ -11,6 +11,8 @@ Courses, tâches et menus partagés en famille. Application web installable sur 
 - **Famille** : comptes personnels (e-mail ou Google), code familial pour rejoindre, couleur de chacun, thème clair ou sombre.
 - **Sauvegarde** : dans l’onglet Famille, « Exporter mes tâches » crée un JSON complet (réimportable) ou un PDF à lire ou imprimer.
   « Importer » reconnaît une sauvegarde Familist ou l’export de l’ancienne application, et n’écrase jamais une tâche existante.
+- **Google Drive** (facultatif) : chacun garde ses photos en pleine qualité dans son propre Drive, rangées par liste ; un dossier est partagé
+  avec les membres de la famille, un autre avec personne. Une sauvegarde y est ajoutée chaque semaine.
 - Fonctionne hors ligne et se synchronise au retour du réseau.
 
 **Mise en ligne : voir [docs/INSTALLATION.md](docs/INSTALLATION.md).**

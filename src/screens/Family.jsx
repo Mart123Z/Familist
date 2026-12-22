@@ -10,6 +10,8 @@ const EMOJIS = ['😀', '😎', '🥳', '🤓', '😺', '🐶', '🐻', '🐼', 
 import { Next } from '../ui/icons.jsx';
 import { canInstall, install } from '../lib/install.js';
 import { useDesktop, DeskHead } from '../ui/desk.jsx';
+import { driveConfigured } from '../lib/driveAuth.js';
+import { DriveSettings } from '../ui/Drive.jsx';
 import { ImportData } from './ImportData.jsx';
 import { TaskExport } from './TaskExport.jsx';
 
@@ -23,6 +25,7 @@ export function Family({ onJoin }) {
   const [code, setCode] = useState(false);
   const [help, setHelp] = useState(false);
   const [imp, setImp] = useState(false);
+  const [drv, setDrv] = useState(false);
   const [exp, setExp] = useState(false);
   const desk = useDesktop();
   const color = (s.member && s.member.color) || me.color;
@@ -118,6 +121,11 @@ export function Family({ onJoin }) {
         <button type="button" class="setting" onClick={() => (canInstall() ? install() : setHelp(true))}>
           <span>{desk ? 'Installer l’app sur l’ordinateur' : 'Installer sur l’écran d’accueil'}</span><Next style="color:var(--muted)" />
         </button>
+        {driveConfigured && (
+          <button type="button" class="setting" onClick={() => setDrv(true)}>
+            <span>Google Drive{me.gd ? ' · relié' : ''}</span><Next style="color:var(--muted)" />
+          </button>
+        )}
         <button type="button" class="setting" onClick={() => setExp(true)}>
           <span>Exporter mes tâches</span><Next style="color:var(--muted)" />
         </button>
@@ -148,6 +156,7 @@ export function Family({ onJoin }) {
           }} />
       )}
       {help && <InstallHelp onClose={() => setHelp(false)} />}
+      {drv && <DriveSettings onClose={() => setDrv(false)} />}
       {exp && <TaskExport onClose={() => setExp(false)} />}
       {imp && <ImportData onClose={() => setImp(false)} />}
     </>

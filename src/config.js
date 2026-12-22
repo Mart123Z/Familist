@@ -10,3 +10,7 @@ export const firebaseConfig = {
   messagingSenderId: '397776362867',
   appId: '1:397776362867:web:20bf7272cfce04a248f906'
 };
+
+// Client OAuth Google qui sert à enregistrer les photos dans Google Drive (docs/INSTALLATION.md, étape 7).
+// C'est celui que Firebase a créé pour la connexion Google. Vide = Google Drive désactivé dans l'application.
+export const driveClientId = '397776362867-v2m8lvf3cr1rb78vkb3o9vsbde5qvjbb.apps.googleusercontent.com';
