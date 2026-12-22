@@ -212,7 +212,7 @@ try {
   await assert.equal(await a.getByLabel('Au menu').inputValue(), 'Lasagnes de Mamie');
   await a.getByRole('button', { name: 'Ingrédients et recette : Lasagnes de Mamie' }).waitFor();
   await a.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
-  await a.locator('.wkr', { hasText: 'Lasagnes de Mamie' }).waitFor();
+  await a.locator('.wkr', { hasText: 'Lasagnes de Mamie' }).locator('.wkphoto').waitFor();
 
   step('Tâches : famille, perso partagée');
   await a.getByRole('navigation').getByRole('button', { name: 'Tâches' }).click();
