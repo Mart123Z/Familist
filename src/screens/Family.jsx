@@ -206,10 +206,10 @@ function EditMe({ me, color, taken, onClose }) {
         )}
         {mode === 'p' && (
           <div class="stack" style="gap:8px">
-            <PhotoInput class="btn ghost" label="Choisir une photo de profil" onPhoto={(url) => setAv('p:' + url)} size={256}>
-              {av.startsWith('p:') ? 'Changer de photo' : 'Choisir une photo'}
+            <PhotoInput gif class="btn ghost" label="Choisir une photo ou un GIF de profil" onPhoto={(url) => setAv('p:' + url)} size={256}>
+              {av.startsWith('p:') ? 'Changer de photo ou de GIF' : 'Choisir une photo ou un GIF'}
             </PhotoInput>
-            {av.startsWith('p:') && <button type="button" class="link danger-text" style="align-self:flex-start" onClick={() => setAv('')}>Retirer la photo</button>}
+            {av.startsWith('p:') && <button type="button" class="link danger-text" style="align-self:flex-start" onClick={() => setAv('')}>{av.startsWith('p:data:image/gif') ? 'Retirer le GIF' : 'Retirer la photo'}</button>}
           </div>
         )}
       </div>

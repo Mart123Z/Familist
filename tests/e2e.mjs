@@ -4,7 +4,10 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import gifenc from 'gifenc';
+import { GifReader } from 'omggif';
 
+const { GIFEncoder } = gifenc;
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 const SHOTS = process.env.SHOTS || '';
@@ -507,7 +510,7 @@ try {
   await b.locator('.row', { hasText: 'Alice' }).locator('.avatar.framed .avframe').waitFor();
   await a.getByRole('button', { name: 'Modifier', exact: true }).click();
   await a.getByRole('button', { name: 'Photo', exact: true }).click();
-  await a.getByRole('button', { name: 'Choisir une photo de profil' }).click();
+  await a.getByRole('button', { name: 'Choisir une photo ou un GIF de profil' }).click();
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
   await a.locator('label', { hasText: 'Choisir dans la galerie' }).locator('input').setInputFiles({ name: 'moi.png', mimeType: 'image/png', buffer: png });
   await a.locator('.sheet .avpick .avatar.pic img').waitFor();
@@ -516,6 +519,40 @@ try {
   // Bob voit aussi la photo d'Alice.
   await b.locator('.row', { hasText: 'Alice' }).locator('.avatar.pic img').waitFor();
   await shot(a, '09-famille');
+
+  step('Photo de profil : GIF animé (léger gardé tel quel, lourd allégé)');
+  // Mêmes images bruitées, en petit et en grand (le grand dépasse la taille d'une fiche Firestore).
+  const makeGif = (w, h, frames) => {
+    const g = GIFEncoder();
+    const palette = Array.from({ length: 256 }, (_, i) => [i, (i * 7) % 256, 255 - i]);
+    for (let f = 0; f < frames; f++) {
+      g.writeFrame(Uint8Array.from({ length: w * h }, (_, i) => (i * 31 + ((i * i) % 251) + f * 40) % 256), w, h, { palette, delay: 100 });
+    }
+    g.finish();
+    return Buffer.from(g.bytes());
+  };
+  const light = makeGif(40, 40, 3), heavy = makeGif(480, 360, 30);
+  assert.ok(heavy.length > 2e6, 'le GIF lourd dépasse 2 Mo');
+  for (const [buffer, same] of [[light, true], [heavy, false]]) {
+    const old = await b.locator('.row', { hasText: 'Alice' }).locator('.avatar.pic img').getAttribute('src');
+    await a.getByRole('button', { name: 'Modifier', exact: true }).click();
+    await a.getByRole('button', { name: 'Choisir une photo ou un GIF de profil' }).click();
+    await a.locator('label', { hasText: 'Choisir dans la galerie' }).locator('input').setInputFiles({ name: 'moi.gif', mimeType: 'image/gif', buffer });
+    await a.waitForFunction((o) => { const i = document.querySelector('.sheet .avpick .avatar.pic img'); return i && i.src !== o && i.src.startsWith('data:image/gif'); }, old, { timeout: 60000 });
+    await a.getByRole('button', { name: 'Enregistrer' }).click();
+    // Bob reçoit le GIF, toujours animé.
+    await b.waitForFunction((o) => [...document.querySelectorAll('.row .avatar.pic img')].some((i) => i.src !== o && i.src.startsWith('data:image/gif') && i.naturalWidth), old);
+    const got = Buffer.from((await b.locator('.row', { hasText: 'Alice' }).locator('.avatar.pic img').getAttribute('src')).split(',')[1], 'base64');
+    const r = new GifReader(got);
+    assert.ok(r.numFrames() > 1, 'le GIF reste animé');
+    if (same) assert.ok(got.equals(buffer), 'un GIF léger est gardé tel quel');
+    else {
+      assert.ok(got.length <= 300000, 'un GIF lourd est allégé');
+      assert.equal(r.width, r.height, 'un GIF lourd est recadré en carré');
+      const total = Array.from({ length: r.numFrames() }, (_, i) => r.frameInfo(i).delay).reduce((x, y) => x + y);
+      assert.equal(total, 300, 'la durée ne change pas');
+    }
+  }
 
   step('Tableau blanc : post-it, forme, dessin, gomme');
   await a.getByRole('navigation').getByRole('button', { name: 'Tableau' }).click();
