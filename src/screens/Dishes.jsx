@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
 import { saveDish, delDish, MAX_DISH_PHOTOS, addDishTag, renameDishTag, delDishTag } from '../lib/actions.js';
 import { plural } from '../lib/util.js';
+import { addLeaveGuard } from '../lib/driveAuth.js';
 import { Sheet, PhotoInput, PhotoViewer, toast } from '../ui/common.jsx';
 import { Search } from '../ui/icons.jsx';
 import { norm } from './Courses.jsx';
@@ -176,6 +177,9 @@ export function DishSheet({ id, onClose }) {
     setForm((f) => ({ ...f, tg: f.tg.includes(t) ? f.tg : [...f.tg, t] }));
   };
   const set = (k) => (e) => { setForm({ ...form, [k]: e.target.value }); setErr(''); };
+  // Aller chez Google change de page sur iPhone : le plat en cours est enregistré avant.
+  const guard = useRef();
+  useEffect(() => addLeaveGuard(() => guard.current()), []);
   const save = () => {
     const name = form.n.trim();
     if (!name) return setErr('Donnez un nom au plat.');
@@ -185,7 +189,9 @@ export function DishSheet({ id, onClose }) {
     setCur(nid);
     setForm(null);
     setSure(false);
+    return true;
   };
+  guard.current = () => !form || save() === true;
   if (!form) {
     return (
       <Sheet title="Plat" onCancel={onClose} onSave={d ? () => setForm(formOf(d)) : undefined} saveLabel="Modifier" label={d ? 'Plat : ' + d.n : 'Plat'}>
@@ -242,7 +248,7 @@ export function DishSheet({ id, onClose }) {
             </button>
           ))}
           {form.ph.length < MAX_DISH_PHOTOS && (
-            <PhotoInput size={800} label="Ajouter une photo du plat" onPhoto={(p) => setForm((f) => ({ ...f, ph: [...f.ph, p].slice(0, MAX_DISH_PHOTOS) }))}>+</PhotoInput>
+            <PhotoInput keep size={800} label="Ajouter une photo du plat" onPhoto={(p) => setForm((f) => ({ ...f, ph: [...f.ph, p].slice(0, MAX_DISH_PHOTOS) }))}>+</PhotoInput>
           )}
         </div>
       </div>

@@ -1,8 +1,9 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
 import { saveItem, deleteItem } from '../lib/actions.js';
 import { Sheet, PhotoInput, PhotoViewer, Confirm, toast } from '../ui/common.jsx';
 import { Camera } from '../ui/icons.jsx';
+import { addLeaveGuard } from '../lib/driveAuth.js';
 
 /** Fiche produit : nom, magasin, rayon, quantité, note et photo. */
 export function ProductSheet({ item, onClose }) {
@@ -15,8 +16,10 @@ export function ProductSheet({ item, onClose }) {
   const shop = s.shops.find((x) => x.id === f.s);
   const rays = (shop && shop.rays) || [];
 
-  const save = () => {
-    if (!f.n.trim()) { toast('Donnez un nom au produit.'); return; }
+  const guard = useRef();
+  useEffect(() => addLeaveGuard(() => guard.current()), []);
+  const write = () => {
+    if (!f.n.trim()) { toast('Donnez un nom au produit.'); return false; }
     const data = { n: f.n.trim(), s: f.s, r: rays.includes(f.r) ? f.r : '', note: f.note.trim(), photo: f.photo, q: f.q };
     if (item.id) {
       const patch = { ...data };
@@ -27,8 +30,11 @@ export function ProductSheet({ item, onClose }) {
       }
       saveItem({ id: item.id, ...patch });
     } else saveItem(data);
-    onClose();
+    return true;
   };
+  const save = () => { if (write()) onClose(); };
+  // Aller chez Google change de page sur iPhone : le produit est enregistré avant, sans fermer la fiche.
+  guard.current = write;
 
   return (
     <Sheet title="Produit" onCancel={onClose} onSave={save}>
@@ -71,7 +77,7 @@ export function ProductSheet({ item, onClose }) {
               <img src={f.photo} alt="" />
             </button>
           )}
-          <PhotoInput class="addwide" label="Prendre ou choisir une photo" onPhoto={(photo) => set({ photo })}>
+          <PhotoInput keep class="addwide" label="Prendre ou choisir une photo" onPhoto={(photo) => set({ photo })}>
             <span style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px"><Camera />{f.photo ? 'Remplacer' : 'Prendre ou choisir'}</span>
           </PhotoInput>
         </div>
