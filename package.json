@@ -9,6 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "emulators": "firebase emulators:start --only auth,firestore --project demo-familist",
+    "test:unit": "node --test tests/backup.test.js",
     "test:rules": "firebase emulators:exec --only firestore --project demo-familist \"node --test tests/rules.test.js\"",
     "test:e2e": "firebase emulators:exec --only auth,firestore --project demo-familist \"node tests/e2e.mjs\"",
     "deploy": "npm run build && firebase deploy --only hosting,firestore:rules --project",
@@ -16,6 +17,7 @@
   },
   "dependencies": {
     "firebase": "^13.5.1",
+    "jspdf": "^4.2.1",
     "preact": "^11.3.0"
   },
   "devDependencies": {

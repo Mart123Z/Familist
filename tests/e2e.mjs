@@ -2,7 +2,7 @@
 // Deux personnes (Alice et Bob) utilisent l'application en même temps.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const require = createRequire(import.meta.url);
@@ -611,6 +611,65 @@ try {
   await b.locator('.bitem').first().waitFor({ state: 'detached' });
   await b.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
   await a.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
+
+  step('Exporter les tâches (JSON et PDF), puis réimporter');
+  {
+    const save = async (button) => {
+      const [dl] = await Promise.all([a.waitForEvent('download'), a.getByRole('button', { name: button }).click()]);
+      return { name: dl.suggestedFilename(), path: await dl.path() };
+    };
+    await a.getByRole('navigation').getByRole('button', { name: 'Tâches' }).click();
+    await a.getByLabel('Nouvelle tâche', { exact: true }).fill('Tâche à sauvegarder 🎄');
+    await a.keyboard.press('Enter');
+    await a.getByText('Tâche à sauvegarder 🎄').waitFor();
+    await a.evaluate(() => document.activeElement.blur()); // les onglets sont cachés pendant la saisie
+    await a.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
+    await a.getByRole('button', { name: 'Exporter mes tâches' }).click();
+    await a.getByRole('button', { name: 'Sauvegarde JSON' }).waitFor();
+    if (SHOTS) await a.waitForTimeout(500);
+    await shot(a, '12-exporter');
+    const json = await save('Sauvegarde JSON');
+    assert.match(json.name, /^familist-taches-\d{4}-\d\d-\d\d\.json$/);
+    const saved = JSON.parse(readFileSync(json.path, 'utf8'));
+    assert.ok(saved.listes.some((l) => l.taches.some((t) => t.titre === 'Tâche à sauvegarder 🎄')));
+    const pdf = await save('Document PDF');
+    assert.equal(readFileSync(pdf.path).subarray(0, 5).toString(), '%PDF-');
+    if (SHOTS) { writeFileSync(`${SHOTS}/taches.json`, readFileSync(json.path)); writeFileSync(`${SHOTS}/taches.pdf`, readFileSync(pdf.path)); }
+    await a.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+    // La tâche est supprimée pour de bon, puis revient grâce à la sauvegarde.
+    await a.getByRole('navigation').getByRole('button', { name: 'Tâches' }).click();
+    await a.getByRole('button', { name: 'Tâche à sauvegarder 🎄', exact: true }).click();
+    await a.getByRole('button', { name: 'Supprimer la tâche' }).click();
+    await a.getByRole('dialog').last().getByRole('button', { name: 'Supprimer', exact: true }).click();
+    await a.getByRole('button', { name: /^Corbeille/ }).click();
+    await a.getByRole('button', { name: 'Vider la corbeille' }).click();
+    await a.getByRole('button', { name: 'Tout supprimer' }).click();
+    await a.getByText('La corbeille est vide.').waitFor();
+    await a.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
+    const load = async (f) => {
+      await a.getByRole('button', { name: 'Importer', exact: true }).click();
+      await a.getByLabel('Fichier à importer').setInputFiles(f);
+    };
+    await load({ name: 'taches.json', mimeType: 'application/json', buffer: readFileSync(json.path) });
+    await a.getByText('Sauvegarde Familist', { exact: true }).waitFor();
+    if (SHOTS) await a.waitForTimeout(500);
+    await shot(a, '13-importer');
+    await a.getByRole('button', { name: /^Importer \d+ tâche/ }).click();
+    await a.getByRole('dialog').waitFor({ state: 'detached' });
+    await a.getByRole('navigation').getByRole('button', { name: 'Tâches' }).click();
+    await a.getByText('Tâche à sauvegarder 🎄').waitFor();
+    await a.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
+    await load({ name: 'taches.json', mimeType: 'application/json', buffer: readFileSync(json.path) });
+    await a.getByRole('button', { name: 'Tout est déjà là' }).waitFor();
+    await a.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+    // Le même bouton reconnaît l'export de l'ancienne application, et refuse le reste.
+    await load({ name: 'export_brut.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ items: [], tasks: [{ id: 'x', t: 'Vieille tâche', by: { n: 'Alice' } }], profiles: [{ id: 'alice', n: 'Alice' }] })) });
+    await a.getByText('Export de l’ancienne application', { exact: true }).waitFor();
+    await a.getByRole('button', { name: 'Importer 1 éléments' }).waitFor();
+    await a.getByLabel('Fichier à importer').setInputFiles({ name: 'autre.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+    await a.getByText(/Fichier non reconnu/).waitFor();
+    await a.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+  }
 
   step('Thème sombre');
   await a.getByLabel('Thème').selectOption('dark');
