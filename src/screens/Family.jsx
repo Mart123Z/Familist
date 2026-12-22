@@ -10,6 +10,7 @@ const EMOJIS = ['😀', '😎', '🥳', '🤓', '😺', '🐶', '🐻', '🐼', 
 import { Next } from '../ui/icons.jsx';
 import { canInstall, install } from '../lib/install.js';
 import { useDesktop, DeskHead } from '../ui/desk.jsx';
+import { LegacyImport } from './LegacyImport.jsx';
 
 export function Family({ onJoin }) {
   const s = useStore();
@@ -20,6 +21,7 @@ export function Family({ onJoin }) {
   const [conf, setConf] = useState(null);
   const [code, setCode] = useState(false);
   const [help, setHelp] = useState(false);
+  const [imp, setImp] = useState(false);
   const desk = useDesktop();
   const color = (s.member && s.member.color) || me.color;
   const taken = s.members.filter((m) => m.id !== uid).map((m) => m.color);
@@ -114,6 +116,11 @@ export function Family({ onJoin }) {
         <button type="button" class="setting" onClick={() => (canInstall() ? install() : setHelp(true))}>
           <span>{desk ? 'Installer l’app sur l’ordinateur' : 'Installer sur l’écran d’accueil'}</span><Next style="color:var(--muted)" />
         </button>
+        {s.member && (
+          <button type="button" class="setting" onClick={() => setImp(true)}>
+            <span>Importer les anciennes données</span><Next style="color:var(--muted)" />
+          </button>
+        )}
       </section>
       <div style="display:flex;gap:20px;flex-wrap:wrap">
         <button type="button" class="textbtn" onClick={logOut}>Se déconnecter</button>
@@ -138,6 +145,7 @@ export function Family({ onJoin }) {
           }} />
       )}
       {help && <InstallHelp onClose={() => setHelp(false)} />}
+      {imp && <LegacyImport onClose={() => setImp(false)} />}
     </>
   );
 }

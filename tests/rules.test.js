@@ -155,3 +155,20 @@ test('plats : partagés entre les membres, invisibles pour les autres', async ()
   await assertFails(setDoc(doc(as('carol'), 'families/F1/dishes/d5'), { ...dish, by: 'carol' }));
   await assertSucceeds(deleteDoc(doc(as('bob'), 'families/F1/dishes/d1')));
 });
+
+test('import des anciennes données : partagé pour la famille, tâches pro privées', async () => {
+  await setupFamily();
+  const a = as('alice');
+  const b = as('bob');
+  // Bob importe la partie partagée : produits, magasin, menus, tâches de la famille.
+  await assertSucceeds(setDoc(doc(b, 'families/F1/shops/old_x'), { name: 'Autres', ord: 7000, rays: [] }));
+  await assertSucceeds(setDoc(doc(b, 'families/F1/items/old_y'), { n: 'Brie', s: 'old_x', r: '', q: 0, by: 'Ancienne app' }));
+  await assertSucceeds(setDoc(doc(b, 'families/F1/menus/2026-10-24'), { m: 'Soupe' }, { merge: true }));
+  await assertSucceeds(setDoc(doc(b, 'tasks/old_t1'), task({ owner: 'bob', ownerName: 'Alice', list: 'fam', fam: true, vis: 'family', familyId: 'F1', who: 'alice', done: true, archived: true })));
+  await assertSucceeds(getDoc(doc(a, 'tasks/old_t1')));
+  // Alice importe ses tâches pro : privées, invisibles pour Bob.
+  await assertSucceeds(setDoc(doc(a, 'tasks/old_t2'), task({ list: 'pro', cat: 'Technique' })));
+  await assertFails(getDoc(doc(b, 'tasks/old_t2')));
+  // Personne ne peut importer les tâches pro de quelqu'un d'autre à son nom.
+  await assertFails(setDoc(doc(b, 'tasks/old_t3'), task({ list: 'pro' })));
+});
