@@ -274,6 +274,36 @@ export function saveDish(id, { n, ing, r, p, ph, tg, t }) {
 }
 export const delDish = (id) => quiet(deleteDoc(fdoc('dishes', id)));
 
+/* ---------- Catégories de plats créées par la famille ---------- */
+
+/** Catégories ajoutées par la famille : [{ n: nom, g: famille d'étiquettes }], dans le document de la famille. */
+const dishTagsNow = () => (getState().family && getState().family.dtags) || [];
+export async function addDishTag(n, g) {
+  const name = n.trim().slice(0, 30);
+  if (!name || dishTagsNow().some((t) => t.n === name)) return;
+  await updateDoc(doc(db, 'families', fid()), { dtags: [...dishTagsNow(), { n: name, g }] });
+}
+/** Renomme une catégorie, et la remplace dans tous les plats qui la portent. */
+export async function renameDishTag(old, n) {
+  const name = n.trim().slice(0, 30);
+  if (!name || name === old) return;
+  const b = writeBatch(db);
+  b.update(doc(db, 'families', fid()), { dtags: dishTagsNow().map((t) => (t.n === old ? { ...t, n: name } : t)) });
+  for (const d of getState().dishes) {
+    if ((d.tg || []).includes(old)) b.update(fdoc('dishes', d.id), { tg: [...new Set(d.tg.map((x) => (x === old ? name : x)))] });
+  }
+  await b.commit();
+}
+/** Supprime une catégorie, et la retire des plats qui la portent (les plats restent). */
+export async function delDishTag(n) {
+  const b = writeBatch(db);
+  b.update(doc(db, 'families', fid()), { dtags: dishTagsNow().filter((t) => t.n !== n) });
+  for (const d of getState().dishes) {
+    if ((d.tg || []).includes(n)) b.update(fdoc('dishes', d.id), { tg: d.tg.filter((x) => x !== n) });
+  }
+  await b.commit();
+}
+
 /* ---------- Listes de tâches ---------- */
 
 export async function addList(name, family, color) {
