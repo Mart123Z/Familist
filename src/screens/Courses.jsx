@@ -258,7 +258,7 @@ export function Courses({ fabRef }) {
     <>
       {desk ? (
         <>
-          <DeskHead title="Courses" sub={subText + ' · liste et catalogue côte à côte'}
+          <DeskHead title="Courses" sub={subText}
             actions={sel.length > 0 && <button type="button" class="btn dark small deskbtn" onClick={() => setConfirm(true)}>Terminer les courses</button>} />
           <div class="two">
             <div class="col">

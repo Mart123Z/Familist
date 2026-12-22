@@ -133,7 +133,7 @@ export function Dishes() {
       )}
       <button type="button" class="btn ghost" onClick={() => setOpen('new')}>+ Nouveau plat</button>
       {list.length > 0 ? (
-        <div class="card">
+        <div class="card dishgrid">
           {list.map((d) => (
             <button type="button" class="row dishrow" key={d.id} onClick={() => setOpen(d.id)}>
               {d.ph && d.ph[0] && <img class="dishthumb" src={d.ph[0]} alt="" />}
