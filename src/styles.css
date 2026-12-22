@@ -717,3 +717,15 @@ body.sort-cats .section.rem > .card { display: none; }
 .timerow .round { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--accent-soft2); color: var(--accent); font-size: 20px; font-weight: 700; }
 .timeends { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
 .timeends span:nth-child(2) { text-align: center; }
+.dtag.custom { --hue: #b8860b; }
+.pick.tagpick.add { border-style: dashed; color: var(--accent); min-width: 44px; justify-content: center; }
+.chip.small.add { padding: 7px 14px; font-size: 17px; }
+.tagnew { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; }
+.tagnew .input { flex: 1; min-width: 0; padding-top: 8px; padding-bottom: 8px; }
+.tagrow { display: flex; align-items: center; gap: 12px; padding: 6px 0; flex-wrap: wrap; }
+.tagrow + .tagrow { border-top: 1px solid var(--line); }
+.tagname { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tagname b { font-weight: 600; overflow-wrap: anywhere; }
+.tagname span { font-size: 13px; color: var(--muted); }
+.tagsure { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; flex: 1; font-size: 14px; }
+.tagsure span { flex: 1 1 100%; }

@@ -1,7 +1,7 @@
 // Plats de la famille : un nom, des ingrédients et une recette, visibles et modifiables par tous les membres.
 import { useState, useRef, useEffect } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
-import { saveDish, delDish, MAX_DISH_PHOTOS } from '../lib/actions.js';
+import { saveDish, delDish, MAX_DISH_PHOTOS, addDishTag, renameDishTag, delDishTag } from '../lib/actions.js';
 import { plural } from '../lib/util.js';
 import { Sheet, PhotoInput, PhotoViewer, toast } from '../ui/common.jsx';
 import { Search } from '../ui/icons.jsx';
@@ -39,10 +39,23 @@ export const TAG_GROUPS = [
   { label: 'Régime', tags: ['Végétarien', 'Sans gluten'] }
 ];
 const ALL_TAGS = TAG_GROUPS.flatMap((g) => g.tags);
+/** Famille des catégories créées sans famille précise. */
+export const OTHER = 'Autres';
+const HUES = { Moment: 'moment', Température: 'temp', Type: 'type', Saison: 'season', Régime: 'diet' };
+/** Les familles d'étiquettes, avec les catégories que la famille a créées (dans family.dtags). */
+export function tagGroups(family) {
+  const own = (family && family.dtags) || [];
+  const gs = TAG_GROUPS.map((g) => ({ ...g, own: own.filter((t) => t.g === g.label).map((t) => t.n) }));
+  gs.push({ label: OTHER, tags: [], own: own.filter((t) => !HUES[t.g]).map((t) => t.n) });
+  return gs.map((g) => ({ ...g, all: [...g.tags, ...g.own] }));
+}
 /** Couleur douce d'une étiquette, selon sa famille. */
-const tagHue = (t) => ['moment', 'temp', 'type', 'season', 'diet'][TAG_GROUPS.findIndex((g) => g.tags.includes(t))] || 'type';
-/** Étiquettes connues du plat, dans l'ordre des familles. */
-export const tagsOf = (d) => ALL_TAGS.filter((t) => (d && d.tg || []).includes(t));
+const tagHue = (t, groups) => HUES[(groups.find((g) => g.all.includes(t)) || {}).label] || 'custom';
+/** Étiquettes du plat : celles de base dans l'ordre des familles, puis celles créées par la famille. */
+export const tagsOf = (d) => {
+  const tg = (d && d.tg) || [];
+  return [...ALL_TAGS.filter((t) => tg.includes(t)), ...tg.filter((t) => !ALL_TAGS.includes(t))];
+};
 /** Le repas du midi (m) ou du soir (s) : les plats avec cette étiquette passent en premier. */
 export const slotTag = (k) => (k === 's' ? 'Soir' : 'Midi');
 export const hasTag = (d, t) => (d.tg || []).includes(t);
@@ -57,11 +70,12 @@ export function fmtTime(m) {
 
 /** Étiquettes et temps d'un plat, en petites pastilles. */
 export function DishTags({ dish: d }) {
+  const groups = tagGroups(useStore().family);
   const tg = tagsOf(d);
   if (!tg.length && !d.t) return null;
   return (
     <span class="dtags">
-      {tg.map((t) => <span class={'dtag ' + tagHue(t)} key={t}>{t}</span>)}
+      {tg.map((t) => <span class={'dtag ' + tagHue(t, groups)} key={t}>{t}</span>)}
       {d.t > 0 && <span class="dtag time">⏱ {fmtTime(d.t)}</span>}
     </span>
   );
@@ -88,11 +102,13 @@ export function Dishes() {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(null); // id d'un plat, ou « new »
   const [sel, setSel] = useState([]); // étiquettes choisies dans le bandeau (toutes doivent y être)
+  const [manage, setManage] = useState(false);
+  const own = ((s.family && s.family.dtags) || []).map((t) => t.n);
   const found = q.trim() ? searchDishes(s.dishes, q, { max: 500, ing: true }) : s.dishes;
   const list = found.filter((d) => sel.every((t) => (t === NONE ? !tagsOf(d).length : hasTag(d, t))));
   // Le bandeau montre les étiquettes principales, plus celles que la famille utilise déjà.
   const used = new Set(s.dishes.flatMap((d) => d.tg || []));
-  const chips = ALL_TAGS.filter((t) => MAIN.includes(t) || used.has(t) || sel.includes(t));
+  const chips = [...ALL_TAGS.filter((t) => MAIN.includes(t) || used.has(t) || sel.includes(t)), ...own];
   const untagged = s.dishes.filter((d) => !tagsOf(d).length).length;
   const flip = (t) => setSel(sel.includes(t) ? sel.filter((x) => x !== t) : [...sel, t]);
   return (
@@ -101,7 +117,7 @@ export function Dishes() {
         <Search />
         <input type="search" value={q} aria-label="Chercher un plat" placeholder="Chercher un plat ou un ingrédient" onInput={(e) => setQ(e.target.value)} />
       </div>
-      {s.dishes.length > 0 && (
+      {(
         <div class="chips tagbar" role="group" aria-label="Trier par catégorie">
           {sel.length > 0 && <button type="button" class="chip small clear" onClick={() => setSel([])}>✕ Tout</button>}
           {chips.map((t) => (
@@ -112,6 +128,7 @@ export function Dishes() {
               {NONE} <span class="n">{untagged}</span>
             </button>
           )}
+          <button type="button" class="chip small add" aria-label="Créer ou modifier les catégories" onClick={() => setManage(true)}>+</button>
         </div>
       )}
       <button type="button" class="btn ghost" onClick={() => setOpen('new')}>+ Nouveau plat</button>
@@ -130,6 +147,8 @@ export function Dishes() {
         </div>
       )}
       {open && <DishSheet id={open === 'new' ? null : open} onClose={() => setOpen(null)} />}
+      {manage && !open && <TagsSheet onClose={() => setManage(false)} onRenamed={(a, b) => setSel((l) => l.map((x) => (x === a ? b : x)))}
+        onDeleted={(n) => setSel((l) => l.filter((x) => x !== n))} />}
     </>
   );
 }
@@ -143,7 +162,19 @@ export function DishSheet({ id, onClose }) {
   const [sure, setSure] = useState(false);
   const [err, setErr] = useState('');
   const [view, setView] = useState(-1);
+  const [adding, setAdding] = useState(''); // famille où l'on crée une catégorie
+  const [tagText, setTagText] = useState('');
   const d = cur ? s.dishes.find((x) => x.id === cur) : null;
+  // Nouvelle catégorie : partagée avec la famille et cochée pour ce plat. Si elle existe déjà, on la coche.
+  const newTag = (g) => {
+    const name = tagText.trim().slice(0, 30);
+    setAdding('');
+    if (!name) return;
+    const known = tagGroups(s.family).flatMap((x) => x.all).find((t) => norm(t) === norm(name));
+    if (!known) addDishTag(name, g);
+    const t = known || name;
+    setForm((f) => ({ ...f, tg: f.tg.includes(t) ? f.tg : [...f.tg, t] }));
+  };
   const set = (k) => (e) => { setForm({ ...form, [k]: e.target.value }); setErr(''); };
   const save = () => {
     const name = form.n.trim();
@@ -173,14 +204,23 @@ export function DishSheet({ id, onClose }) {
         <input id="dp" class="input" type="number" inputMode="numeric" min="1" max="99" value={form.p} placeholder="4" onInput={set('p')} />
       </div>
       <TimeField value={form.t} onChange={(t) => setForm((f) => ({ ...f, t }))} />
-      {TAG_GROUPS.map((g) => (
+      {tagGroups(s.family).map((g) => (
         <div class="field" key={g.label}>
-          <span class="lbl" id={'tg-' + g.label}>{g.label}</span>
+          <span class="lbl" id={'tg-' + g.label}>{g.label === OTHER ? 'Nos catégories' : g.label}</span>
           <div class="picks" role="group" aria-labelledby={'tg-' + g.label}>
-            {g.tags.map((t) => (
+            {g.all.map((t) => (
               <button type="button" class="pick tagpick" key={t} aria-pressed={form.tg.includes(t) ? 'true' : 'false'}
                 onClick={() => setForm((f) => ({ ...f, tg: f.tg.includes(t) ? f.tg.filter((x) => x !== t) : [...f.tg, t] }))}>{t}</button>
             ))}
+            {adding === g.label ? (
+              <form class="tagnew" onSubmit={(e) => { e.preventDefault(); newTag(g.label); }}>
+                <input class="input" value={tagText} maxLength={30} placeholder="Nouvelle catégorie" aria-label={'Nouvelle catégorie : ' + g.label}
+                  ref={(el) => el && !el.dataset.f && (el.dataset.f = '1', el.focus())} onInput={(e) => setTagText(e.target.value)} />
+                <button type="submit" class="btn small">OK</button>
+              </form>
+            ) : (
+              <button type="button" class="pick tagpick add" aria-label={'Ajouter une catégorie : ' + g.label} onClick={() => { setAdding(g.label); setTagText(''); }}>+</button>
+            )}
           </div>
         </div>
       ))}
@@ -314,5 +354,85 @@ export function DishDetails({ dish: d }) {
         {d.r ? <div class="recipe">{d.r}</div> : <span class="muted">Pas encore de recette.</span>}
       </section>
     </>
+  );
+}
+
+/** Les catégories de la famille : en créer, les renommer, les supprimer (elles sont retirées des plats, pas les plats). */
+function TagsSheet({ onClose, onRenamed, onDeleted }) {
+  const s = useStore();
+  const groups = tagGroups(s.family);
+  const own = (s.family && s.family.dtags) || [];
+  const [n, setN] = useState('');
+  const [g, setG] = useState(OTHER);
+  const [edit, setEdit] = useState(null); // { n, v } : catégorie en cours de renommage
+  const [sure, setSure] = useState('');
+  const [err, setErr] = useState('');
+  const exists = (name, but) => groups.some((x) => x.all.some((t) => t !== but && norm(t) === norm(name)));
+  const count = (t) => s.dishes.filter((d) => hasTag(d, t)).length;
+  const add = () => {
+    const name = n.trim();
+    if (!name) return setErr('Donnez un nom à la catégorie.');
+    if (exists(name)) return setErr('Cette catégorie existe déjà.');
+    addDishTag(name, g);
+    toast('Catégorie ajoutée');
+    setN(''); setErr('');
+  };
+  const rename = () => {
+    const name = edit.v.trim();
+    if (!name) return setErr('Donnez un nom à la catégorie.');
+    if (exists(name, edit.n)) return setErr('Cette catégorie existe déjà.');
+    renameDishTag(edit.n, name);
+    onRenamed(edit.n, name);
+    setEdit(null); setErr('');
+  };
+  return (
+    <Sheet title="Catégories" onCancel={onClose} label="Catégories des plats">
+      <form class="field" onSubmit={(e) => { e.preventDefault(); add(); }}>
+        <label for="tgn">Nouvelle catégorie</label>
+        <div class="tagnew">
+          <input id="tgn" class="input" value={n} maxLength={30} placeholder="Apéro, Barbecue, Pâtes…" onInput={(e) => { setN(e.target.value); setErr(''); }} />
+          <button type="submit" class="btn small">Ajouter</button>
+        </div>
+        <span class="lbl" id="tgg">Ranger dans</span>
+        <div class="picks" role="group" aria-labelledby="tgg">
+          {groups.map((x) => (
+            <button type="button" class="pick tagpick" key={x.label} aria-pressed={g === x.label ? 'true' : 'false'} onClick={() => setG(x.label)}>
+              {x.label === OTHER ? 'Nos catégories' : x.label}
+            </button>
+          ))}
+        </div>
+      </form>
+      {err && <div class="error" role="alert">{err}</div>}
+      <section class="box">
+        <h2>Créées par la famille</h2>
+        {own.length ? own.map((t) => (
+          <div class="tagrow" key={t.n}>
+            {edit && edit.n === t.n ? (
+              <form class="tagnew" onSubmit={(e) => { e.preventDefault(); rename(); }}>
+                <input class="input" value={edit.v} maxLength={30} aria-label={'Nouveau nom pour ' + t.n} onInput={(e) => { setEdit({ ...edit, v: e.target.value }); setErr(''); }} />
+                <button type="submit" class="btn small">OK</button>
+                <button type="button" class="link" onClick={() => setEdit(null)}>Annuler</button>
+              </form>
+            ) : sure === t.n ? (
+              <div class="tagsure">
+                <span>Supprimer « {t.n} » ?{count(t.n) ? ' Elle sera retirée de ' + plural(count(t.n), 'plat') + '.' : ''}</span>
+                <button type="button" class="btn small red" onClick={() => { delDishTag(t.n); onDeleted(t.n); setSure(''); }}>Supprimer</button>
+                <button type="button" class="link" onClick={() => setSure('')}>Garder</button>
+              </div>
+            ) : (
+              <>
+                <span class="tagname"><b>{t.n}</b><span>{(HUES[t.g] ? t.g : 'Nos catégories') + ' · ' + plural(count(t.n), 'plat')}</span></span>
+                <button type="button" class="link" aria-label={'Renommer ' + t.n} onClick={() => { setEdit({ n: t.n, v: t.n }); setSure(''); }}>Renommer</button>
+                <button type="button" class="link danger-text" aria-label={'Supprimer ' + t.n} onClick={() => { setSure(t.n); setEdit(null); }}>Supprimer</button>
+              </>
+            )}
+          </div>
+        )) : <span class="muted">Pas encore de catégorie à vous. Ajoutez-en une ci-dessus.</span>}
+      </section>
+      <section class="box">
+        <h2>Catégories de base</h2>
+        <span class="dtags">{ALL_TAGS.map((t) => <span class={'dtag ' + tagHue(t, groups)} key={t}>{t}</span>)}</span>
+      </section>
+    </Sheet>
   );
 }
