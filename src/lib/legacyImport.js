@@ -11,9 +11,9 @@ const norm = (x) => String(x || '').trim().toLowerCase().normalize('NFD').replac
 // Même identifiant de profil que l'ancienne app (« Martinz » → « martinz »).
 export const oldPid = (n) => String(n || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '') || 'u';
 
-export function parseExport(text) {
-  const d = JSON.parse(text);
-  if (!d || !Array.isArray(d.items) || !Array.isArray(d.tasks)) throw new Error('Ce fichier n’est pas un export de l’ancienne application.');
+/** Vérifie un export déjà lu avec JSON.parse. */
+export function parseExport(d) {
+  if (!d || !Array.isArray(d.items) || !Array.isArray(d.tasks)) throw new Error('Fichier non reconnu : ce n’est ni une sauvegarde Familist, ni un export de l’ancienne application.');
   return d;
 }
 
@@ -91,7 +91,7 @@ export function planImport(old, state, people, me) {
   });
 
   // Tâches.
-  const existing = new Set(state.tasks.map((t) => t.id));
+  const existing = new Set([...state.famTasks, ...state.myTasks].map((t) => t.id));
   const fid = state.profile.familyId;
   const uid = state.user.uid;
   old.tasks.forEach((t) => {
