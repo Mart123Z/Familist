@@ -253,13 +253,15 @@ export const setMeal = (date, k, { t, e = [], c = '', g = 0 }) => quiet(setDoc(f
 
 /** Crée (id vide) ou modifie un plat. Renvoie son id. */
 export const MAX_DISH_PHOTOS = 4;
-export function saveDish(id, { n, ing, r, p, ph }) {
+export function saveDish(id, { n, ing, r, p, ph, tg, t }) {
   const data = {
     n: n.trim().slice(0, 120),
     ing: ing.map((x) => x.trim().slice(0, 200)).filter(Boolean).slice(0, 100),
     r: (r || '').trim().slice(0, 10000),
     p: p > 0 ? Math.min(99, Math.round(p)) : null,
     ph: (ph || []).slice(0, MAX_DISH_PHOTOS),
+    tg: [...new Set((tg || []).map((x) => String(x).slice(0, 40)))].slice(0, 30),
+    t: t > 0 ? Math.min(1440, Math.round(t)) : null,
     up: now()
   };
   if (id) {

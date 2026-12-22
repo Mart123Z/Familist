@@ -4,7 +4,7 @@ import { setMeal } from '../lib/actions.js';
 import { ymd, addDays, weekStart, dayName, shortDate } from '../lib/util.js';
 import { Sheet, usePref, Avatar } from '../ui/common.jsx';
 import { Back, Next, Info } from '../ui/icons.jsx';
-import { Dishes, DishDetails, findDish, searchDishes, hasInfo, dishMeta } from './Dishes.jsx';
+import { Dishes, DishDetails, DishTags, findDish, searchDishes, hasInfo, dishMeta, slotTag, hasTag } from './Dishes.jsx';
 import { useDesktop, DeskHead } from '../ui/desk.jsx';
 
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -182,7 +182,11 @@ function MenuSheet({ edit, onClose }) {
     );
   }
   const match = findDish(s.dishes, v);
-  const sugg = open ? searchDishes(s.dishes, v).filter((d) => d !== match) : [];
+  // Les plats marqués « Midi » ou « Soir » (selon le repas) passent en premier. Champ vide : on propose ces plats-là.
+  const tag = slotTag(edit.k);
+  const first = (l) => [...l.filter((d) => hasTag(d, tag)), ...l.filter((d) => !hasTag(d, tag))];
+  const ideas = !v.trim() ? s.dishes.filter((d) => hasTag(d, tag)).slice(0, 6) : [];
+  const sugg = ideas.length ? ideas : open ? first(searchDishes(s.dishes, v, { max: 50 })).filter((d) => d !== match).slice(0, 6) : [];
   return (
     <Sheet title={edit.title} onCancel={onClose} onSave={save} label={'Menu du ' + edit.title}>
       <form class="field" onSubmit={(e) => { e.preventDefault(); save(); }}>
@@ -195,14 +199,16 @@ function MenuSheet({ edit, onClose }) {
             <button type="button" class="ibtn" aria-label={'Ingrédients et recette : ' + match.n} onClick={() => setInfo(match.id)}><Info /></button>
           )}
         </div>
-        {sugg.length > 0 && (
-          <div class="sugg" id="mv-sugg" aria-label="Plats déjà enregistrés">
+        {sugg.length > 0 && (<>
+          {ideas.length > 0 && <span class="lbl">Idées pour {edit.k === 's' ? 'un soir' : 'un midi'}</span>}
+          <div class="sugg" id="mv-sugg" aria-label={ideas.length ? 'Plats ' + (edit.k === 's' ? 'du soir' : 'du midi') : 'Plats déjà enregistrés'}>
             {sugg.map((d) => (
               <div class="suggrow" key={d.id}>
                 {d.ph && d.ph[0] && <img class="dishthumb sm" src={d.ph[0]} alt="" />}
                 <button type="button" class="suggname" onClick={() => { setV(d.n); setOpen(false); }}>
                   <b>{d.n}</b>
                   {dishMeta(d, s.members) && <span>{dishMeta(d, s.members)}</span>}
+                  <DishTags dish={d} />
                 </button>
                 {hasInfo(d) && (
                   <button type="button" class="ibtn" aria-label={'Ingrédients et recette : ' + d.n} onClick={() => setInfo(d.id)}><Info /></button>
@@ -210,7 +216,7 @@ function MenuSheet({ edit, onClose }) {
               </div>
             ))}
           </div>
-        )}
+        </>)}
       </form>
       <div class="field">
         <span class="lbl" id="who-cook">Qui cuisine ?</span>

@@ -1,5 +1,5 @@
 // Plats de la famille : un nom, des ingrédients et une recette, visibles et modifiables par tous les membres.
-import { useState } from 'preact/hooks';
+import { useState, useRef, useEffect } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
 import { saveDish, delDish, MAX_DISH_PHOTOS } from '../lib/actions.js';
 import { plural } from '../lib/util.js';
@@ -30,6 +30,43 @@ export function searchDishes(dishes, text, { max = 6, ing = false } = {}) {
   return [...starts, ...inName, ...inIng].slice(0, max);
 }
 
+/** Les étiquettes pour ranger les plats, par famille. */
+export const TAG_GROUPS = [
+  { label: 'Moment', tags: ['Midi', 'Soir', 'Petit-déjeuner', 'Goûter'] },
+  { label: 'Température', tags: ['Chaud', 'Froid'] },
+  { label: 'Type', tags: ['Entrée', 'Plat', 'Dessert', 'Plat unique'] },
+  { label: 'Saison', tags: ['Été', 'Hiver'] },
+  { label: 'Régime', tags: ['Végétarien', 'Sans gluten'] }
+];
+const ALL_TAGS = TAG_GROUPS.flatMap((g) => g.tags);
+/** Couleur douce d'une étiquette, selon sa famille. */
+const tagHue = (t) => ['moment', 'temp', 'type', 'season', 'diet'][TAG_GROUPS.findIndex((g) => g.tags.includes(t))] || 'type';
+/** Étiquettes connues du plat, dans l'ordre des familles. */
+export const tagsOf = (d) => ALL_TAGS.filter((t) => (d && d.tg || []).includes(t));
+/** Le repas du midi (m) ou du soir (s) : les plats avec cette étiquette passent en premier. */
+export const slotTag = (k) => (k === 's' ? 'Soir' : 'Midi');
+export const hasTag = (d, t) => (d.tg || []).includes(t);
+
+/** Temps en minutes, lisible : « 12 min », « 1 h », « 1 h 15 ». */
+export function fmtTime(m) {
+  if (!m) return '';
+  if (m < 60) return m + ' min';
+  const h = Math.floor(m / 60), r = m % 60;
+  return h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '');
+}
+
+/** Étiquettes et temps d'un plat, en petites pastilles. */
+export function DishTags({ dish: d }) {
+  const tg = tagsOf(d);
+  if (!tg.length && !d.t) return null;
+  return (
+    <span class="dtags">
+      {tg.map((t) => <span class={'dtag ' + tagHue(t)} key={t}>{t}</span>)}
+      {d.t > 0 && <span class="dtag time">⏱ {fmtTime(d.t)}</span>}
+    </span>
+  );
+}
+
 /** Petite ligne sous le nom : auteur, nombre d'ingrédients, recette. */
 export function dishMeta(d, members) {
   const who = members.find((m) => m.id === d.by);
@@ -43,30 +80,53 @@ export function dishMeta(d, members) {
 }
 
 /** Onglet Repas › Plats : la liste des plats de la famille. */
+const MAIN = ['Midi', 'Soir', 'Chaud', 'Froid', 'Entrée', 'Plat', 'Dessert', 'Été', 'Hiver'];
+const NONE = 'À ranger';
+
 export function Dishes() {
   const s = useStore();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(null); // id d'un plat, ou « new »
-  const list = q.trim() ? searchDishes(s.dishes, q, { max: 500, ing: true }) : s.dishes;
+  const [sel, setSel] = useState([]); // étiquettes choisies dans le bandeau (toutes doivent y être)
+  const found = q.trim() ? searchDishes(s.dishes, q, { max: 500, ing: true }) : s.dishes;
+  const list = found.filter((d) => sel.every((t) => (t === NONE ? !tagsOf(d).length : hasTag(d, t))));
+  // Le bandeau montre les étiquettes principales, plus celles que la famille utilise déjà.
+  const used = new Set(s.dishes.flatMap((d) => d.tg || []));
+  const chips = ALL_TAGS.filter((t) => MAIN.includes(t) || used.has(t) || sel.includes(t));
+  const untagged = s.dishes.filter((d) => !tagsOf(d).length).length;
+  const flip = (t) => setSel(sel.includes(t) ? sel.filter((x) => x !== t) : [...sel, t]);
   return (
     <>
       <div class="search">
         <Search />
         <input type="search" value={q} aria-label="Chercher un plat" placeholder="Chercher un plat ou un ingrédient" onInput={(e) => setQ(e.target.value)} />
       </div>
+      {s.dishes.length > 0 && (
+        <div class="chips tagbar" role="group" aria-label="Trier par catégorie">
+          {sel.length > 0 && <button type="button" class="chip small clear" onClick={() => setSel([])}>✕ Tout</button>}
+          {chips.map((t) => (
+            <button type="button" class="chip small" key={t} aria-pressed={sel.includes(t) ? 'true' : 'false'} onClick={() => flip(t)}>{t}</button>
+          ))}
+          {(untagged > 0 || sel.includes(NONE)) && (
+            <button type="button" class="chip small" aria-pressed={sel.includes(NONE) ? 'true' : 'false'} onClick={() => flip(NONE)}>
+              {NONE} <span class="n">{untagged}</span>
+            </button>
+          )}
+        </div>
+      )}
       <button type="button" class="btn ghost" onClick={() => setOpen('new')}>+ Nouveau plat</button>
       {list.length > 0 ? (
         <div class="card">
           {list.map((d) => (
             <button type="button" class="row dishrow" key={d.id} onClick={() => setOpen(d.id)}>
               {d.ph && d.ph[0] && <img class="dishthumb" src={d.ph[0]} alt="" />}
-              <span class="dishtext"><b>{d.n}</b><span>{dishMeta(d, s.members) || 'Sans ingrédients'}</span></span>
+              <span class="dishtext"><b>{d.n}</b><span>{dishMeta(d, s.members) || 'Sans ingrédients'}</span><DishTags dish={d} /></span>
             </button>
           ))}
         </div>
       ) : (
         <div class="empty">
-          {q.trim() ? 'Aucun plat ne correspond.' : <>Aucun plat pour l’instant.<br />Ajoutez vos repas avec leurs ingrédients et leur recette : toute la famille les verra, et ils seront proposés quand vous écrivez le menu de la semaine.</>}
+          {q.trim() || sel.length ? 'Aucun plat ne correspond.' : <>Aucun plat pour l’instant.<br />Ajoutez vos repas avec leurs ingrédients et leur recette : toute la famille les verra, et ils seront proposés quand vous écrivez le menu de la semaine.</>}
         </div>
       )}
       {open && <DishSheet id={open === 'new' ? null : open} onClose={() => setOpen(null)} />}
@@ -89,7 +149,7 @@ export function DishSheet({ id, onClose }) {
     const name = form.n.trim();
     if (!name) return setErr('Donnez un nom au plat.');
     if (s.dishes.some((x) => x.id !== cur && norm(x.n) === norm(name))) return setErr('Un plat porte déjà ce nom.');
-    const nid = saveDish(cur, { n: name, ing: form.ing.split('\n'), r: form.r, p: Number(form.p) || 0, ph: form.ph });
+    const nid = saveDish(cur, { n: name, ing: form.ing.split('\n'), r: form.r, p: Number(form.p) || 0, ph: form.ph, tg: form.tg, t: form.t });
     if (!cur) toast('Plat ajouté');
     setCur(nid);
     setForm(null);
@@ -112,6 +172,18 @@ export function DishSheet({ id, onClose }) {
         <label for="dp">Pour combien de personnes (facultatif)</label>
         <input id="dp" class="input" type="number" inputMode="numeric" min="1" max="99" value={form.p} placeholder="4" onInput={set('p')} />
       </div>
+      <TimeField value={form.t} onChange={(t) => setForm((f) => ({ ...f, t }))} />
+      {TAG_GROUPS.map((g) => (
+        <div class="field" key={g.label}>
+          <span class="lbl" id={'tg-' + g.label}>{g.label}</span>
+          <div class="picks" role="group" aria-labelledby={'tg-' + g.label}>
+            {g.tags.map((t) => (
+              <button type="button" class="pick tagpick" key={t} aria-pressed={form.tg.includes(t) ? 'true' : 'false'}
+                onClick={() => setForm((f) => ({ ...f, tg: f.tg.includes(t) ? f.tg.filter((x) => x !== t) : [...f.tg, t] }))}>{t}</button>
+            ))}
+          </div>
+        </div>
+      ))}
       <div class="field">
         <label for="di">Ingrédients, un par ligne</label>
         <textarea id="di" class="input" rows={6} value={form.ing} placeholder={'500 g de bœuf haché\n12 feuilles de lasagne\n1 oignon'} onInput={set('ing')} />
@@ -153,7 +225,62 @@ export function DishSheet({ id, onClose }) {
   );
 }
 
-const formOf = (d) => ({ n: d ? d.n : '', p: d && d.p ? String(d.p) : '', ing: d ? (d.ing || []).join('\n') : '', r: d ? d.r || '' : '', ph: d ? [...(d.ph || [])] : [] });
+const formOf = (d) => ({ n: d ? d.n : '', p: d && d.p ? String(d.p) : '', ing: d ? (d.ing || []).join('\n') : '', r: d ? d.r || '' : '', ph: d ? [...(d.ph || [])] : [], tg: d ? [...(d.tg || [])] : [], t: d && d.t ? d.t : null });
+
+/** Temps de préparation avec un curseur. Rester appuyé au bout droit allonge le temps au-delà du maximum ;
+ *  au bout gauche, il descend minute par minute. Jusqu'à 20 min on avance d'une minute, ensuite de 5. */
+function TimeField({ value, onChange }) {
+  const [lo, setLo] = useState(() => Math.min(5, value || 5));
+  const [hi, setHi] = useState(() => Math.max(120, value ? Math.ceil(value / 15) * 15 : 0));
+  const cur = useRef(value);
+  cur.current = value;
+  const lim = useRef({ lo, hi });
+  lim.current = { lo, hi };
+  const timer = useRef(0);
+  const snap = (v) => (v > 20 ? Math.round(v / 5) * 5 : Math.round(v));
+  const stop = () => { clearInterval(timer.current); timer.current = 0; };
+  useEffect(() => stop, []);
+  const hold = () => {
+    stop();
+    timer.current = setInterval(() => {
+      const v = cur.current, { lo: a, hi: b } = lim.current;
+      if (v != null && v >= b && b < 1440) { const nb = Math.min(1440, b + 15); setHi(nb); onChange(nb); }
+      else if (v != null && v <= a && a > 1) { const na = a - 1; setLo(na); onChange(na); }
+    }, 350);
+  };
+  const v = value || 0;
+  const step = (d) => {
+    const base = value || 30;
+    const nv = Math.max(1, Math.min(1440, d > 0 ? (base >= 20 ? snap(base) + 5 : base + 1) : (base > 20 ? snap(base) - 5 : base - 1)));
+    if (nv > hi) setHi(nv);
+    if (nv < lo) setLo(nv);
+    onChange(nv);
+  };
+  const hint = !value ? 'Faites glisser pour indiquer le temps'
+    : v >= hi && hi < 1440 ? 'Restez appuyé à droite pour aller plus loin'
+    : v <= lo && lo > 1 ? 'Restez appuyé à gauche pour descendre à la minute'
+    : v <= 20 ? 'à la minute près' : 'par 5 minutes';
+  return (
+    <div class="field">
+      <div class="timebox">
+        <div class="lblrow">
+          <label for="dt" class="lbl">Temps de préparation</label>
+          {value ? <b class="timeval">{fmtTime(value)}</b> : <span class="muted">non indiqué</span>}
+        </div>
+        <div class="timerow">
+          <button type="button" class="round" aria-label="Moins de temps" onClick={() => step(-1)}>−</button>
+          <input id="dt" type="range" min={lo} max={hi} step="1" value={value || Math.min(hi, Math.max(lo, 30))}
+            class={value ? '' : 'unset'} aria-valuetext={value ? fmtTime(value) : 'non indiqué'}
+            onInput={(e) => onChange(snap(Number(e.target.value)))}
+            onPointerDown={hold} onPointerUp={stop} onPointerCancel={stop} onBlur={stop} />
+          <button type="button" class="round" aria-label="Plus de temps" onClick={() => step(1)}>+</button>
+        </div>
+        <div class="timeends"><span>{fmtTime(lo)}</span><span>{hint}</span><span>{fmtTime(hi)}</span></div>
+        {value > 0 && <button type="button" class="link" style="align-self:flex-start" onClick={() => onChange(null)}>Retirer le temps</button>}
+      </div>
+    </div>
+  );
+}
 
 /** Nom, auteur, ingrédients et recette d'un plat. */
 export function DishDetails({ dish: d }) {
@@ -174,6 +301,7 @@ export function DishDetails({ dish: d }) {
       <div>
         <h2 class="dishtitle">{d.n}</h2>
         <div class="note">{[who && 'Ajouté par ' + who.name, d.p && 'pour ' + d.p + ' pers.'].filter(Boolean).join(' · ')}</div>
+        <DishTags dish={d} />
       </div>
       <section class="box">
         <h2>Ingrédients</h2>
