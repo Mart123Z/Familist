@@ -1,14 +1,14 @@
 // Plats de la famille : un nom, des ingrédients et une recette, visibles et modifiables par tous les membres.
 import { useState } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
-import { saveDish, delDish } from '../lib/actions.js';
+import { saveDish, delDish, MAX_DISH_PHOTOS } from '../lib/actions.js';
 import { plural } from '../lib/util.js';
-import { Sheet, toast } from '../ui/common.jsx';
+import { Sheet, PhotoInput, PhotoViewer, toast } from '../ui/common.jsx';
 import { Search } from '../ui/icons.jsx';
 import { norm } from './Courses.jsx';
 
 /** Le plat a-t-il des ingrédients ou une recette à montrer ? */
-export const hasInfo = (d) => !!d && ((d.ing && d.ing.length > 0) || !!d.r);
+export const hasInfo = (d) => !!d && ((d.ing && d.ing.length > 0) || !!d.r || (d.ph && d.ph.length > 0));
 
 /** Plat dont le nom est exactement ce texte (sans tenir compte des majuscules ni des accents). */
 export const findDish = (dishes, text) => {
@@ -38,6 +38,7 @@ export function dishMeta(d, members) {
   if (d.p) bits.push(d.p + ' pers.');
   if (d.ing && d.ing.length) bits.push(plural(d.ing.length, 'ingrédient'));
   if (d.r) bits.push('recette');
+  if (d.ph && d.ph.length) bits.push(plural(d.ph.length, 'photo'));
   return bits.join(' · ');
 }
 
@@ -58,6 +59,7 @@ export function Dishes() {
         <div class="card">
           {list.map((d) => (
             <button type="button" class="row dishrow" key={d.id} onClick={() => setOpen(d.id)}>
+              {d.ph && d.ph[0] && <img class="dishthumb" src={d.ph[0]} alt="" />}
               <span class="dishtext"><b>{d.n}</b><span>{dishMeta(d, s.members) || 'Sans ingrédients'}</span></span>
             </button>
           ))}
@@ -80,13 +82,14 @@ export function DishSheet({ id, onClose }) {
   const [form, setForm] = useState(id ? null : formOf(null));
   const [sure, setSure] = useState(false);
   const [err, setErr] = useState('');
+  const [view, setView] = useState(-1);
   const d = cur ? s.dishes.find((x) => x.id === cur) : null;
   const set = (k) => (e) => { setForm({ ...form, [k]: e.target.value }); setErr(''); };
   const save = () => {
     const name = form.n.trim();
     if (!name) return setErr('Donnez un nom au plat.');
     if (s.dishes.some((x) => x.id !== cur && norm(x.n) === norm(name))) return setErr('Un plat porte déjà ce nom.');
-    const nid = saveDish(cur, { n: name, ing: form.ing.split('\n'), r: form.r, p: Number(form.p) || 0 });
+    const nid = saveDish(cur, { n: name, ing: form.ing.split('\n'), r: form.r, p: Number(form.p) || 0, ph: form.ph });
     if (!cur) toast('Plat ajouté');
     setCur(nid);
     setForm(null);
@@ -117,6 +120,21 @@ export function DishSheet({ id, onClose }) {
         <label for="dr">Recette (facultatif)</label>
         <textarea id="dr" class="input" rows={6} value={form.r} maxLength={10000} placeholder="Les étapes de préparation…" onInput={set('r')} />
       </div>
+      <div class="field">
+        <span class="lbl">Photos (facultatif)</span>
+        <div class="photos">
+          {form.ph.map((p, i) => (
+            <button type="button" class="photo" key={i} aria-label={'Voir la photo ' + (i + 1)} onClick={() => setView(i)}><img src={p} alt="" /></button>
+          ))}
+          {form.ph.length < MAX_DISH_PHOTOS && (
+            <PhotoInput size={800} label="Ajouter une photo du plat" onPhoto={(p) => setForm((f) => ({ ...f, ph: [...f.ph, p].slice(0, MAX_DISH_PHOTOS) }))}>+</PhotoInput>
+          )}
+        </div>
+      </div>
+      {view >= 0 && form.ph[view] && (
+        <PhotoViewer src={form.ph[view]} onClose={() => setView(-1)}
+          onRemove={() => setForm((f) => ({ ...f, ph: f.ph.filter((_, k) => k !== view) }))} />
+      )}
       {err && <div class="error" role="alert">{err}</div>}
       {d && (sure ? (
         <button type="button" class="btn red" onClick={() => { delDish(d.id); onClose(); }}>Supprimer « {d.n} » pour toute la famille</button>
@@ -127,14 +145,24 @@ export function DishSheet({ id, onClose }) {
   );
 }
 
-const formOf = (d) => ({ n: d ? d.n : '', p: d && d.p ? String(d.p) : '', ing: d ? (d.ing || []).join('\n') : '', r: d ? d.r || '' : '' });
+const formOf = (d) => ({ n: d ? d.n : '', p: d && d.p ? String(d.p) : '', ing: d ? (d.ing || []).join('\n') : '', r: d ? d.r || '' : '', ph: d ? [...(d.ph || [])] : [] });
 
 /** Nom, auteur, ingrédients et recette d'un plat. */
 export function DishDetails({ dish: d }) {
   const s = useStore();
+  const [view, setView] = useState(-1);
   const who = s.members.find((m) => m.id === d.by);
+  const ph = d.ph || [];
   return (
     <>
+      {ph.length > 0 && (
+        <div class={'dishphotos' + (ph.length === 1 ? ' one' : '')}>
+          {ph.map((p, i) => (
+            <button type="button" class="dishphoto" key={i} aria-label={'Voir la photo ' + (i + 1) + ' de ' + d.n} onClick={() => setView(i)}><img src={p} alt="" /></button>
+          ))}
+        </div>
+      )}
+      {view >= 0 && ph[view] && <PhotoViewer src={ph[view]} onClose={() => setView(-1)} />}
       <div>
         <h2 class="dishtitle">{d.n}</h2>
         <div class="note">{[who && 'Ajouté par ' + who.name, d.p && 'pour ' + d.p + ' pers.'].filter(Boolean).join(' · ')}</div>

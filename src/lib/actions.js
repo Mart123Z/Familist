@@ -248,12 +248,14 @@ export const setMenu = (date, key, text) => quiet(setDoc(fdoc('menus', date), { 
 /* ---------- Plats (repas avec ingrédients et recette, partagés avec la famille) ---------- */
 
 /** Crée (id vide) ou modifie un plat. Renvoie son id. */
-export function saveDish(id, { n, ing, r, p }) {
+export const MAX_DISH_PHOTOS = 4;
+export function saveDish(id, { n, ing, r, p, ph }) {
   const data = {
     n: n.trim().slice(0, 120),
     ing: ing.map((x) => x.trim().slice(0, 200)).filter(Boolean).slice(0, 100),
     r: (r || '').trim().slice(0, 10000),
     p: p > 0 ? Math.min(99, Math.round(p)) : null,
+    ph: (ph || []).slice(0, MAX_DISH_PHOTOS),
     up: now()
   };
   if (id) {

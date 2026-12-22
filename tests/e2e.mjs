@@ -188,10 +188,17 @@ try {
   await a.getByLabel('Nom du plat').fill('Lasagnes de Mamie');
   await a.getByLabel('Ingrédients, un par ligne').fill('500 g de bœuf haché\n12 feuilles de lasagne');
   await a.getByLabel('Recette (facultatif)').fill('Monter les couches puis 40 min au four.');
+  await a.getByRole('button', { name: 'Ajouter une photo du plat' }).click();
+  await a.locator('label', { hasText: 'Choisir dans la galerie' }).locator('input').setInputFiles({
+    name: 'plat.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64')
+  });
+  await a.locator('.sheet .photos .photo img').waitFor();
   await a.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
   await a.getByRole('dialog').getByText('12 feuilles de lasagne').waitFor();
+  await a.locator('.sheet .dishphoto img').waitFor();
   await a.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
-  await a.locator('.dishrow', { hasText: 'Lasagnes de Mamie' }).waitFor();
+  await a.locator('.dishrow', { hasText: 'Lasagnes de Mamie' }).locator('.dishthumb').waitFor();
   await shot(a, '06b-plats');
   await a.getByRole('button', { name: 'Semaine', exact: true }).click();
   await a.locator('.wkr').first().locator('.wkc').first().click();
