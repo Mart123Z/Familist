@@ -12,6 +12,12 @@ const range = (a, b) => (a.getMonth() === b.getMonth()
   ? `Semaine du ${a.getDate()} au ${b.getDate()} ${MONTHS[b.getMonth()]}`
   : `Semaine du ${shortDate(a)} au ${shortDate(b)}`);
 
+/** Première photo du plat enregistré qui porte ce nom, s'il y en a une. */
+const photoOf = (dishes, text) => {
+  const d = text && findDish(dishes, text);
+  return d && d.ph && d.ph[0];
+};
+
 export function Menus() {
   const s = useStore();
   const [view, setView] = usePref('repas-view', 'week');
@@ -74,7 +80,8 @@ function Week({ seg }) {
             ...days.map((x) => (
               <button type="button" key={k + x.id} class={'wcell' + (x.id === t0 ? ' today' : '') + (x[k] ? '' : ' none')}
                 aria-label={`${label[k]} ${dayName(x.d)} ${shortDate(x.d)} : ${x[k] || 'vide'}`} onClick={() => open(x, k)}>
-                {x[k] || '+ Ajouter'}
+                {photoOf(s.dishes, x[k]) && <img class="wphoto" src={photoOf(s.dishes, x[k])} alt="" />}
+                <span>{x[k] || '+ Ajouter'}</span>
               </button>
             ))
           ])}
@@ -102,6 +109,7 @@ function Week({ seg }) {
             {['m', 's'].map((k) => (
               <button type="button" class={'wkc' + (x[k] ? '' : ' none')} key={k} onClick={() => open(x, k)}
                 aria-label={`${label[k]} ${dayName(x.d)} ${shortDate(x.d)} : ${x[k] || 'vide'}`}>
+                {photoOf(s.dishes, x[k]) && <img class="wkphoto" src={photoOf(s.dishes, x[k])} alt="" />}
                 <span>{x[k] || '+'}</span>
               </button>
             ))}

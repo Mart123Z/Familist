@@ -121,10 +121,13 @@ export function DishSheet({ id, onClose }) {
         <textarea id="dr" class="input" rows={6} value={form.r} maxLength={10000} placeholder="Les étapes de préparation…" onInput={set('r')} />
       </div>
       <div class="field">
-        <span class="lbl">Photos (facultatif)</span>
+        <span class="lbl">Photos (facultatif) · la première est la photo principale</span>
         <div class="photos">
           {form.ph.map((p, i) => (
-            <button type="button" class="photo" key={i} aria-label={'Voir la photo ' + (i + 1)} onClick={() => setView(i)}><img src={p} alt="" /></button>
+            <button type="button" class="photo" key={i} aria-label={'Voir la photo ' + (i + 1) + (i === 0 ? ' (principale)' : '')} onClick={() => setView(i)}>
+              <img src={p} alt="" />
+              {i === 0 && form.ph.length > 1 && <span class="mainbadge">Principale</span>}
+            </button>
           ))}
           {form.ph.length < MAX_DISH_PHOTOS && (
             <PhotoInput size={800} label="Ajouter une photo du plat" onPhoto={(p) => setForm((f) => ({ ...f, ph: [...f.ph, p].slice(0, MAX_DISH_PHOTOS) }))}>+</PhotoInput>
@@ -133,7 +136,12 @@ export function DishSheet({ id, onClose }) {
       </div>
       {view >= 0 && form.ph[view] && (
         <PhotoViewer src={form.ph[view]} onClose={() => setView(-1)}
-          onRemove={() => setForm((f) => ({ ...f, ph: f.ph.filter((_, k) => k !== view) }))} />
+          onRemove={() => setForm((f) => ({ ...f, ph: f.ph.filter((_, k) => k !== view) }))}
+          extra={view > 0 && (
+            <button type="button" class="btn small" onClick={() => { setForm((f) => ({ ...f, ph: [f.ph[view], ...f.ph.filter((_, k) => k !== view)] })); setView(-1); }}>
+              Photo principale
+            </button>
+          )} />
       )}
       {err && <div class="error" role="alert">{err}</div>}
       {d && (sure ? (

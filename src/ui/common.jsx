@@ -135,12 +135,13 @@ export function PhotoInput({ onPhoto, children, class: cls = 'addphoto', label =
 }
 
 /** Affiche une photo en grand, avec un bouton pour la retirer. */
-export function PhotoViewer({ src, onClose, onRemove }) {
+export function PhotoViewer({ src, onClose, onRemove, extra }) {
   useBackClose(onClose);
   return (
     <div class="viewer" role="dialog" aria-modal="true" aria-label="Photo" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <img src={src} alt="" />
       <div class="bar">
+        {extra}
         {onRemove && <button type="button" class="btn red small" onClick={() => { onRemove(); onClose(); }}>Retirer la photo</button>}
         <button type="button" class="btn small" onClick={onClose}>Fermer</button>
       </div>
