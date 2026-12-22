@@ -105,15 +105,16 @@ function FileField({ camera, disabled, onFile }) {
  * Sur téléphone, il propose « Prendre une photo » ou « Choisir dans la galerie » :
  * depuis Android 14, un simple champ « image » n'ouvre que la galerie, sans l'appareil photo.
  * `keep` : garder aussi l'original, pour l'envoyer dans Google Drive.
+ * `gif` : un GIF animé reste animé (sinon, seule sa première image est gardée).
  */
-export function PhotoInput({ onPhoto, children, class: cls = 'addphoto', label = 'Ajouter une photo', size = 1024, keep }) {
+export function PhotoInput({ onPhoto, children, class: cls = 'addphoto', label = 'Ajouter une photo', size = 1024, keep, gif }) {
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState(false);
   const take = async (f) => {
     setMenu(false);
     setBusy(true);
     try {
-      const preview = await compressImage(f, size);
+      const preview = (gif && await (await import('../lib/gif.js')).animatedGif(f)) || await compressImage(f, size);
       onPhoto(keep ? await keepOriginal(f, preview) : preview);
     } catch (err) { toast(err.message); }
     setBusy(false);
