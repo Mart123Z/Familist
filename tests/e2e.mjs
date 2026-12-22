@@ -229,6 +229,48 @@ try {
     assert.ok(box.y + box.height <= 844 - 70, 'dimanche toujours visible sans défiler : ' + (box.y + box.height));
   }
   await shot(a, '06e-semaine');
+  step('Repas : étiquettes, temps et bandeau de catégories');
+  await a.getByRole('button', { name: /^Plats · / }).click();
+  await a.getByRole('button', { name: '+ Nouveau plat' }).click();
+  await a.getByLabel('Nom du plat').fill('Gratin dauphinois');
+  await a.getByRole('group', { name: 'Moment' }).getByRole('button', { name: 'Soir' }).click();
+  await a.getByRole('group', { name: 'Température' }).getByRole('button', { name: 'Chaud' }).click();
+  {
+    // Rester appuyé au bout droit du curseur : le temps dépasse 2 h.
+    const range = a.getByLabel('Temps de préparation');
+    await range.fill('120');
+    await a.locator('.timeval', { hasText: '2 h' }).waitFor();
+    const box = await range.boundingBox();
+    await a.mouse.move(box.x + box.width - 2, box.y + box.height / 2);
+    await a.mouse.down();
+    await a.waitForTimeout(1300);
+    await a.mouse.up();
+    const t = await a.locator('.timeval').textContent();
+    assert.ok(/^[2-9] h/.test(t) && t !== '2 h', 'le temps doit dépasser 2 h : ' + t);
+    await a.getByRole('button', { name: 'Retirer le temps' }).click();
+    await a.getByRole('button', { name: 'Plus de temps' }).click();
+    await a.locator('.timeval', { hasText: '35 min' }).waitFor();
+  }
+  await shot(a, '06f-etiquettes');
+  await a.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+  await a.getByRole('dialog').locator('.dtag', { hasText: 'Soir' }).waitFor();
+  await a.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+  const bar = a.getByRole('group', { name: 'Trier par catégorie' });
+  await bar.getByRole('button', { name: 'Soir', exact: true }).click();
+  await a.locator('.dishrow', { hasText: 'Gratin dauphinois' }).waitFor();
+  assert.equal(await a.locator('.dishrow', { hasText: 'Lasagnes de Mamie' }).count(), 0);
+  await shot(a, '06g-bandeau');
+  await bar.getByRole('button', { name: '✕ Tout' }).click();
+  await bar.getByRole('button', { name: /^À ranger/ }).click();
+  await a.locator('.dishrow', { hasText: 'Lasagnes de Mamie' }).waitFor();
+  assert.equal(await a.locator('.dishrow', { hasText: 'Gratin dauphinois' }).count(), 0);
+  await bar.getByRole('button', { name: /^À ranger/ }).click();
+  await a.getByRole('button', { name: 'Semaine', exact: true }).click();
+  await a.locator('.wkr .wkc:nth-child(3).none').first().click();
+  await a.getByText('Idées pour un soir').waitFor();
+  await a.locator('.sugg', { hasText: 'Gratin dauphinois' }).waitFor();
+  await shot(a, '06h-idees-soir');
+  await a.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
 
   step('Tâches : famille, perso partagée');
   await a.getByRole('navigation').getByRole('button', { name: 'Tâches' }).click();
