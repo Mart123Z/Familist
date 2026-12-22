@@ -1,8 +1,8 @@
 import { useState } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
-import { setMenu } from '../lib/actions.js';
+import { setMeal } from '../lib/actions.js';
 import { ymd, addDays, weekStart, dayName, shortDate } from '../lib/util.js';
-import { Sheet, usePref } from '../ui/common.jsx';
+import { Sheet, usePref, Avatar } from '../ui/common.jsx';
 import { Back, Next, Info } from '../ui/icons.jsx';
 import { Dishes, DishDetails, findDish, searchDishes, hasInfo, dishMeta } from './Dishes.jsx';
 import { useDesktop, DeskHead } from '../ui/desk.jsx';
@@ -11,6 +11,36 @@ const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'aoû
 const range = (a, b) => (a.getMonth() === b.getMonth()
   ? `Semaine du ${a.getDate()} au ${b.getDate()} ${MONTHS[b.getMonth()]}`
   : `Semaine du ${shortDate(a)} au ${shortDate(b)}`);
+
+/** Qui mange, qui cuisine et les invités d'un repas. */
+const mealOf = (doc, k) => ({ e: doc[k + 'e'] || [], c: doc[k + 'c'] || '', g: doc[k + 'g'] || 0 });
+const hasPeople = (m) => m.e.length > 0 || !!m.c || m.g > 0;
+const countOf = (m) => m.e.length + m.g;
+const peopleText = (m, members) => {
+  if (!hasPeople(m)) return '';
+  const cook = m.c && members.find((x) => x.id === m.c);
+  return (cook ? `, cuisine : ${cook.name}` : '') + (countOf(m) ? `, ${countOf(m)} ${countOf(m) > 1 ? 'personnes' : 'personne'}` : '');
+};
+
+/** Petites photos de profil rondes sous le plat : celui qui cuisine (entouré) puis ceux qui mangent, et le nombre. */
+function People({ meal, members }) {
+  if (!hasPeople(meal)) return null;
+  const ids = [...(meal.c ? [meal.c] : []), ...meal.e.filter((id) => id !== meal.c)];
+  const ppl = ids.map((id) => members.find((m) => m.id === id)).filter(Boolean);
+  const shown = ppl.slice(0, 4);
+  const n = countOf(meal);
+  return (
+    <span class="ppl" aria-hidden="true">
+      <span class="pplav">
+        {shown.map((m) => (
+          <span class={'pplone' + (m.id === meal.c ? ' cook' : '')} key={m.id}><Avatar name={m.name} color={m.color} av={m.av} size="xs" /></span>
+        ))}
+        {ppl.length > shown.length && <span class="pplmore">+{ppl.length - shown.length}</span>}
+      </span>
+      {n > 0 && <span class="ppln">{n}</span>}
+    </span>
+  );
+}
 
 /** Première photo du plat enregistré qui porte ce nom, s'il y en a une. */
 const photoOf = (dishes, text) => {
@@ -51,11 +81,13 @@ function Week({ seg }) {
   const days = [...Array(7)].map((_, i) => {
     const d = addDays(start, i);
     const id = ymd(d);
-    return { d, id, m: (s.menus[id] || {}).m || '', s: (s.menus[id] || {}).s || '' };
+    const doc = s.menus[id] || {};
+    return { d, id, doc, m: doc.m || '', s: doc.s || '' };
   });
   const label = { m: 'Midi', s: 'Soir' };
   const desk = useDesktop();
-  const open = (x, k) => setEdit({ id: x.id, k, v: x[k], title: `${label[k]} · ${dayName(x.d)} ${shortDate(x.d)}` });
+  const open = (x, k) => setEdit({ id: x.id, k, v: x[k], meal: mealOf(x.doc, k), title: `${label[k]} · ${dayName(x.d)} ${shortDate(x.d)}` });
+  const say = (x, k) => `${label[k]} ${dayName(x.d)} ${shortDate(x.d)} : ${x[k] || 'vide'}${peopleText(mealOf(x.doc, k), s.members)}`;
   const weekNav = (
     <div class={desk ? 'weeknav desk' : 'weeknav'}>
       <button type="button" class="iconbtn" aria-label="Semaine précédente" onClick={() => setOffset(offset - 1)}><Back /></button>
@@ -79,9 +111,10 @@ function Week({ seg }) {
             <span class="wl" key={'l' + k}>{label[k]}</span>,
             ...days.map((x) => (
               <button type="button" key={k + x.id} class={'wcell' + (x.id === t0 ? ' today' : '') + (x[k] ? '' : ' none')}
-                aria-label={`${label[k]} ${dayName(x.d)} ${shortDate(x.d)} : ${x[k] || 'vide'}`} onClick={() => open(x, k)}>
+                aria-label={say(x, k)} onClick={() => open(x, k)}>
                 {photoOf(s.dishes, x[k]) && <img class="wphoto" src={photoOf(s.dishes, x[k])} alt="" />}
                 <span>{x[k] || '+ Ajouter'}</span>
+                <People meal={mealOf(x.doc, k)} members={s.members} />
               </button>
             ))
           ])}
@@ -108,9 +141,11 @@ function Week({ seg }) {
             <div class="wkd"><b>{dayName(x.d).slice(0, 3)}</b><span>{x.d.getDate()}</span></div>
             {['m', 's'].map((k) => (
               <button type="button" class={'wkc' + (x[k] ? '' : ' none')} key={k} onClick={() => open(x, k)}
-                aria-label={`${label[k]} ${dayName(x.d)} ${shortDate(x.d)} : ${x[k] || 'vide'}`}>
+                aria-label={say(x, k)}>
                 {photoOf(s.dishes, x[k]) && <img class="wkphoto" src={photoOf(s.dishes, x[k])} alt="" />}
-                <span>{x[k] || '+'}</span>
+                {hasPeople(mealOf(x.doc, k)) ? (
+                  <span class="wkt"><span class="wktx">{x[k] || '+'}</span><People meal={mealOf(x.doc, k)} members={s.members} /></span>
+                ) : <span>{x[k] || '+'}</span>}
               </button>
             ))}
           </div>
@@ -128,7 +163,14 @@ function MenuSheet({ edit, onClose }) {
   const [v, setV] = useState(edit.v);
   const [open, setOpen] = useState(false);
   const [info, setInfo] = useState(null);
-  const save = () => { setMenu(edit.id, edit.k, v); onClose(); };
+  const [e, setE] = useState(edit.meal.e);
+  const [c, setC] = useState(edit.meal.c);
+  const [g, setG] = useState(edit.meal.g);
+  const save = () => { setMeal(edit.id, edit.k, { t: v, e, c, g }); onClose(); };
+  const members = s.members;
+  const toggle = (id) => setE(e.includes(id) ? e.filter((x) => x !== id) : [...e, id]);
+  const everyone = members.length > 0 && members.every((m) => e.includes(m.id));
+  const n = e.length + g;
   // Le « i » affiche le plat dans la même feuille ; « Retour » revient au repas en cours d'écriture.
   const shown = info && s.dishes.find((d) => d.id === info);
   if (shown) {
@@ -170,7 +212,40 @@ function MenuSheet({ edit, onClose }) {
           </div>
         )}
       </form>
-      {edit.v && <button type="button" class="btn red" onClick={() => { setMenu(edit.id, edit.k, ''); onClose(); }}>Effacer ce repas</button>}
+      <div class="field">
+        <span class="lbl" id="who-cook">Qui cuisine ?</span>
+        <div class="picks" role="group" aria-labelledby="who-cook">
+          {members.map((m) => (
+            <button type="button" class="pick" key={m.id} aria-pressed={c === m.id ? 'true' : 'false'} onClick={() => setC(c === m.id ? '' : m.id)}>
+              <Avatar name={m.name} color={m.color} av={m.av} size="xs" />{m.name}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div class="field">
+        <div class="lblrow">
+          <span class="lbl" id="who-eat">Qui mange ? · {n} {n > 1 ? 'personnes' : 'personne'}</span>
+          <button type="button" class="link" onClick={() => setE(everyone ? [] : members.map((m) => m.id))}>{everyone ? 'Personne' : 'Tout le monde'}</button>
+        </div>
+        <div class="picks" role="group" aria-labelledby="who-eat">
+          {members.map((m) => (
+            <button type="button" class="pick" key={m.id} aria-pressed={e.includes(m.id) ? 'true' : 'false'} onClick={() => toggle(m.id)}>
+              <Avatar name={m.name} color={m.color} av={m.av} size="xs" />{m.name}
+            </button>
+          ))}
+        </div>
+        <div class="qtyrow">
+          <span>Invités en plus</span>
+          <div class="stepper">
+            <button type="button" aria-label="Un invité de moins" onClick={() => setG(Math.max(0, g - 1))}>−</button>
+            <b aria-live="polite">{g}</b>
+            <button type="button" aria-label="Un invité de plus" onClick={() => setG(Math.min(99, g + 1))}>+</button>
+          </div>
+        </div>
+      </div>
+      {(edit.v || hasPeople(edit.meal)) && (
+        <button type="button" class="btn red" onClick={() => { setMeal(edit.id, edit.k, { t: '' }); onClose(); }}>Effacer ce repas</button>
+      )}
     </Sheet>
   );
 }
