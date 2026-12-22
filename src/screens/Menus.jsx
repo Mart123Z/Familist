@@ -149,6 +149,7 @@ function MenuSheet({ edit, onClose }) {
           <div class="sugg" id="mv-sugg" aria-label="Plats déjà enregistrés">
             {sugg.map((d) => (
               <div class="suggrow" key={d.id}>
+                {d.ph && d.ph[0] && <img class="dishthumb sm" src={d.ph[0]} alt="" />}
                 <button type="button" class="suggname" onClick={() => { setV(d.n); setOpen(false); }}>
                   <b>{d.n}</b>
                   {dishMeta(d, s.members) && <span>{dishMeta(d, s.members)}</span>}
