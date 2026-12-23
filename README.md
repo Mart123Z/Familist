@@ -8,7 +8,8 @@ Courses, tâches et menus partagés en famille. Application web installable sur 
   étapes, notes, photos, commentaires, tri, archives. Perso et Pro sont privées ; une tâche peut être partagée avec la famille.
 - **Repas** : le menu de la semaine (midi et soir) et les **plats** de la famille, avec ingrédients et recette.
   En écrivant un repas, les plats déjà enregistrés s’affichent sous le champ ; le bouton « i » ouvre leurs ingrédients et leur recette.
-- **Famille** : comptes personnels (e-mail ou Google), code familial pour rejoindre, couleur de chacun, thème clair ou sombre.
+- **Famille** : comptes personnels (e-mail ou Google), code familial pour rejoindre, couleur de chacun, thème clair ou sombre,
+  taille de l’interface (très petite, petite, normale, très grande) gardée par compte et par appareil.
 - **Sauvegarde** : dans l’onglet Famille, « Exporter mes tâches » crée un JSON complet (réimportable) ou un PDF à lire ou imprimer.
   « Importer » reconnaît une sauvegarde Familist ou l’export de l’ancienne application, et n’écrase jamais une tâche existante.
 - **Google Drive** (facultatif) : chacun garde ses photos en pleine qualité dans son propre Drive, rangées par liste ; un dossier est partagé

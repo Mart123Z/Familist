@@ -3,6 +3,7 @@ import { useStore } from './lib/store.js';
 import { configured } from './lib/firebase.js';
 import { createProfile, forgetFamily } from './lib/actions.js';
 import { auth } from './lib/firebase.js';
+import { useAppSize } from './lib/size.js';
 import { usePref, Toast } from './ui/common.jsx';
 import { Tab, Plus } from './ui/icons.jsx';
 import { Auth } from './screens/Auth.jsx';
@@ -38,6 +39,7 @@ export function App() {
   const s = useStore();
   const [later, setLater] = usePref('no-family', false);
   useTheme(s.profile && s.profile.theme);
+  useAppSize(s.user && s.user.uid);
 
   // Premier passage d'un compte Google : on crée son profil.
   const creating = useRef(false);

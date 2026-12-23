@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
 import { saveIdentity, updateMe, logOut, leaveFamily, removeMember, changeCode, randomCode } from '../lib/actions.js';
 import { COLORS, initial } from '../lib/util.js';
+import { SIZES, useSize } from '../lib/size.js';
 import { FRAME_GROUPS, FRAMES } from '../lib/frames.js';
 import { Avatar, Sheet, Confirm, Prompt, toast, PhotoInput, Name, NAME_FONTS, NAME_COLORS } from '../ui/common.jsx';
 
@@ -27,6 +28,7 @@ export function Family({ onJoin }) {
   const [imp, setImp] = useState(false);
   const [drv, setDrv] = useState(false);
   const [exp, setExp] = useState(false);
+  const [size, setSize] = useSize(uid);
   const desk = useDesktop();
   const color = (s.member && s.member.color) || me.color;
   const taken = s.members.filter((m) => m.id !== uid).map((m) => m.color);
@@ -116,6 +118,12 @@ export function Family({ onJoin }) {
             <option value="auto">Automatique</option>
             <option value="light">Clair</option>
             <option value="dark">Sombre</option>
+          </select>
+        </label>
+        <label class="setting">
+          <span>Taille de l’interface<small class="setnote">Pour votre compte, sur cet appareil</small></span>
+          <select value={size} onChange={(e) => setSize(e.target.value)}>
+            {SIZES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </label>
         <button type="button" class="setting" onClick={() => (canInstall() ? install() : setHelp(true))}>

@@ -1,6 +1,7 @@
 // Outils de la version ordinateur : détection de la taille d'écran et en-tête commun.
 import { createContext } from 'preact';
 import { useContext, useEffect, useState } from 'preact/hooks';
+import { onZoom, scaleQuery } from '../lib/size.js';
 import { Plus, Search } from './icons.jsx';
 
 // Ordinateur et iPad (portrait compris). Un téléphone couché est large mais peu haut : il garde la version téléphone.
@@ -11,9 +12,16 @@ const WIDE = '(min-width: 1024px)';
 /** Suit un seuil d'écran. Un seul écouteur prévient tous les composants en même temps : quand l'iPad tourne,
  *  aucun écran ne s'affiche avec l'ancienne disposition autour de lui. */
 function watch(query) {
-  const m = typeof matchMedia !== 'undefined' ? matchMedia(query) : { matches: false, addEventListener() {} };
   const subs = new Set();
-  m.addEventListener('change', () => subs.forEach((f) => f(m.matches)));
+  const tell = () => subs.forEach((f) => f(m.matches));
+  const open = () => {
+    const x = typeof matchMedia !== 'undefined' ? matchMedia(scaleQuery(query)) : { matches: false, addEventListener() {}, removeEventListener() {} };
+    x.addEventListener('change', tell);
+    return x;
+  };
+  let m = open();
+  // La taille d'interface choisie déplace le seuil.
+  onZoom(() => { m.removeEventListener('change', tell); m = open(); tell(); });
   return () => {
     const [d, setD] = useState(m.matches);
     useEffect(() => {

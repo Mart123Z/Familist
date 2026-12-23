@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { usePref, Confirm, toast } from '../ui/common.jsx';
 import { useStore } from '../lib/store.js';
+import { point, rect } from '../lib/size.js';
 import { addBoard, setBoard, delBoard, clearBoard } from '../lib/actions.js';
 import { useDesktop, DeskHead } from '../ui/desk.jsx';
 import { Trash } from '../ui/icons.jsx';
@@ -87,8 +88,8 @@ export function Board() {
 
   // Coordonnées du tableau à partir d'un événement.
   const at = (e) => {
-    const r = view.current.getBoundingClientRect(), c = camRef.current;
-    return { x: Math.round((e.clientX - r.left - c.x) / c.s), y: Math.round((e.clientY - r.top - c.y) / c.s) };
+    const r = rect(view.current), p = point(e), c = camRef.current;
+    return { x: Math.round((p.x - r.left - c.x) / c.s), y: Math.round((p.y - r.top - c.y) / c.s) };
   };
   // Centre de la partie visible, pour poser un nouvel élément.
   const center = () => {
@@ -114,7 +115,7 @@ export function Board() {
   useEffect(() => {
     const v = view.current;
     if (!v) return undefined;
-    const rel = (e) => { const r = v.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const rel = (e) => { const r = rect(v), p = point(e); return { x: p.x - r.left, y: p.y - r.top }; };
     const startPinch = () => {
       const [a, b] = [...touches.current.values()];
       pinch.current = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, cam: camRef.current };
@@ -207,12 +208,13 @@ export function Board() {
   // Écrire : au stylet ou à la souris ; au doigt seulement si l'interrupteur est activé.
   const canWrite = (e) => e.pointerType !== 'touch' || finger;
   const pan = (e, onTap) => {
-    const sx = e.clientX, sy = e.clientY, c0 = camRef.current;
+    const p0 = point(e), c0 = camRef.current;
     let moved = false;
     follow(e, (ev) => {
-      if (!moved && Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 4) return;
+      const p = point(ev), dx = p.x - p0.x, dy = p.y - p0.y;
+      if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return;
       moved = true;
-      setCam({ ...c0, x: c0.x + ev.clientX - sx, y: c0.y + ev.clientY - sy });
+      setCam({ ...c0, x: c0.x + dx, y: c0.y + dy });
     }, () => { if (!moved && onTap) onTap(); });
   };
   const stroke = (e, hl) => {

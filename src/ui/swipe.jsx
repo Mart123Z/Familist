@@ -3,6 +3,7 @@
 // jusqu'au bout supprime directement.
 import { useEffect, useRef } from 'preact/hooks';
 import { haptic } from '../lib/haptic.js';
+import { point } from '../lib/size.js';
 
 const BTN = 92; // largeur du bouton découvert
 
@@ -43,11 +44,11 @@ export function SwipeRow({ onDelete, disabled, label, children }) {
     if (disabled || e.button > 0 || e.target.closest('.swipedel, .grip, .check')) return;
     if (openRow && openRow !== close) closeOpen();
     const s = st.current;
-    const x0 = e.clientX, y0 = e.clientY, base = s.x;
+    const { x: x0, y: y0 } = point(e), base = s.x;
     let dragging = false, gone = false, passed = false;
     const el = e.currentTarget;
     const move = (ev) => {
-      const dx = ev.clientX - x0, dy = ev.clientY - y0;
+      const p1 = point(ev), dx = p1.x - x0, dy = p1.y - y0;
       if (!dragging) {
         if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { gone = true; cleanup(); return; }
         if (Math.abs(dx) < 10) return;
