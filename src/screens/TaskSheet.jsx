@@ -149,8 +149,8 @@ export function TaskSheet({ task, onClose, embedded }) {
         <section class="box" style="gap:10px">
           <h2>Notes et photos</h2>
           {editable
-            ? <textarea class="notein" aria-label="Notes" placeholder="Ajouter une note" value={f.note} maxLength={2000} onInput={(e) => set({ note: e.target.value })} />
-            : f.note && <p style="margin:0;white-space:pre-wrap">{f.note}</p>}
+            ? <div class="notegrow" data-text={f.note}><textarea class="notein" aria-label="Notes" placeholder="Ajouter une note" value={f.note} maxLength={10000} onInput={(e) => set({ note: e.target.value })} /></div>
+            : f.note && <p style="margin:0;white-space:pre-wrap;overflow-wrap:anywhere">{f.note}</p>}
           <div class="photos">
             {f.photos.map((p, i) => (
               <button type="button" class="photo" key={i} aria-label={'Voir la photo ' + (i + 1)} onClick={() => setView(i)}><img src={p} alt="" /></button>
