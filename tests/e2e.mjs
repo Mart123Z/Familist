@@ -891,6 +891,7 @@ try {
     await a.getByRole('group', { name: 'Trier par' }).getByRole('button', { name: 'Catégorie' }).click();
     await same(byDue, 'le choix est retenu');
     await order.getByRole('button', { name: 'Mon ordre' }).click();
+    await a.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
   }
 
   step('Thème sombre');
