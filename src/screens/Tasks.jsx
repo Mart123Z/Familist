@@ -202,6 +202,9 @@ export function Tasks({ fabRef, focus, onFocused }) {
     </button>
   );
   const sortOpts = [['cat', 'Catégorie'], ['due', 'Date'], ['who', 'Personne']].filter(([k]) => !(perso && k === 'who'));
+  const sortBtns = sortOpts.map(([k, l]) => (
+    <button type="button" key={k} class="sortbtn" aria-pressed={sortKey === k ? 'true' : 'false'} onClick={() => setSort(k)}>{l}</button>
+  ));
   const countOf = (l) => tasksOf(l, tasks, s).filter((t) => !t.done && !t.archived).length;
   const pickList = (id) => { setLid(id); setArch(false); setBin(false); setExtraCats([]); if (desk) setOpen(null); };
 
@@ -242,7 +245,13 @@ export function Tasks({ fabRef, focus, onFocused }) {
         ) : (
           <>
             {!active.length && !extraCats.length && <div class="empty">Rien à faire ici. Touchez « Nouvelle tâche » pour en ajouter une.</div>}
-            {desk && active.length > 0 && <div class="arrbar"><span class="small muted">{arrange ? 'Faites glisser avec la poignée ≡ à gauche.' : ''}</span>{arrBtn}</div>}
+            {desk && active.length > 0 && (
+              <div class="arrbar taskbar">
+                {/* Sur iPad, le tri est ici, à gauche de « Réorganiser » ; sur ordinateur, dans la colonne des listes. */}
+                <div class="sortrow" role="group" aria-label="Trier par">{sortBtns}</div>
+                <span class="small muted arrhint">{arrange ? 'Faites glisser avec la poignée ≡ à gauche.' : ''}</span>{arrBtn}
+              </div>
+            )}
             {!desk && arrange && <div class="small muted" style="margin:-6px 2px">Faites glisser avec la poignée ≡ à gauche.</div>}
             {groups.filter((g) => g.name || sortKey === 'cat').map((g) => (
               <section class="section rem" key={g.name || '-'} data-cat={g.name} data-sortrow={arrange && g.name ? 'c' : undefined}>
@@ -356,11 +365,9 @@ export function Tasks({ fabRef, focus, onFocused }) {
               ))}
               <button type="button" class="listbtn add" onClick={() => setNewList(true)}>+ Liste</button>
             </section>
-            <section class="section" style="gap:6px">
+            <section class="section sortside" style="gap:6px">
               <h2 class="cap" style="margin-bottom:4px">Trier par</h2>
-              {sortOpts.map(([k, l]) => (
-                <button type="button" key={k} class="sortbtn" aria-pressed={sortKey === k ? 'true' : 'false'} onClick={() => setSort(k)}>{l}</button>
-              ))}
+              {sortBtns}
             </section>
           </div>
           <div class="pane mid3">{tasksView}</div>

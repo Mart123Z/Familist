@@ -512,6 +512,7 @@ button.addphoto, button.addwide { padding: 0; }
 .arrows .iconbtn { width: 40px; height: 40px; color: var(--accent); }
 .arrows .iconbtn:disabled { color: var(--faint); }
 .arrbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -4px 2px; }
+.sortrow { display: none; }
 .arrbar .link { font-weight: 700; padding: 6px 0; }
 .arrbar .btn.small { padding: 8px 16px; border-radius: 12px; }
 
@@ -798,14 +799,19 @@ body.sort-cats .section.rem > .card { display: none; }
   /* Tableau : il occupe toute la hauteur qui reste */
   .deskmain .bview { flex: 1 0 0; height: auto; min-height: 340px; }
 }
-/* Tâches : listes et tri sur une ligne, au-dessus des tâches et de la fiche. */
+/* Tâches : les listes sur une ligne, au-dessus des tâches et de la fiche ; le tri à gauche de « Réorganiser ». */
 @media (min-width: 700px) and (max-width: 1299px) and (min-height: 600px) and (pointer: coarse), (min-width: 700px) and (max-width: 1199px) and (min-height: 600px), (min-width: 1024px) and (max-width: 1199px) {
   .deskmain .three { grid-template-columns: minmax(0, 1fr) minmax(360px, 42%); gap: 16px; }
   .deskmain .side3 { grid-column: 1 / -1; position: static; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px !important; }
   .side3 .section { flex-direction: row; flex-wrap: wrap; align-items: center; }
   .side3 h2.cap { display: none; }
   .side3 .listbtn { padding: 8px 14px; border-radius: 22px; font-size: 15px; min-height: 44px; margin: 0; gap: 8px; }
-  .side3 .sortbtn { padding: 8px 10px; font-size: 14px; min-height: 40px; }
+  .sortside { display: none !important; }
+  .taskbar { flex-wrap: wrap; margin: 0; }
+  .sortrow { display: flex; gap: 4px; }
+  .sortrow .sortbtn { padding: 8px 10px; font-size: 14px; min-height: 40px; }
+  .taskbar .arrhint { order: 1; flex-basis: 100%; }
+  .taskbar .arrhint:empty { display: none; }
 }
 /* iPad en portrait */
 @media (min-width: 700px) and (max-width: 1023px) and (min-height: 600px) {
