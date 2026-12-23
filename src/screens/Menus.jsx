@@ -1,9 +1,9 @@
 import { useState } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
-import { setMeal } from '../lib/actions.js';
+import { setMeal, MAX_MEAL_DISHES } from '../lib/actions.js';
 import { ymd, addDays, weekStart, dayName, shortDate } from '../lib/util.js';
 import { Sheet, usePref, Avatar } from '../ui/common.jsx';
-import { Back, Next, Info } from '../ui/icons.jsx';
+import { Back, Next, Info, Up, Down } from '../ui/icons.jsx';
 import { Dishes, DishDetails, DishTags, findDish, searchDishes, hasInfo, dishMeta, slotTag, hasTag } from './Dishes.jsx';
 import { useDesktop, useWide, tapWord, DeskHead } from '../ui/desk.jsx';
 
@@ -42,11 +42,33 @@ function People({ meal, members }) {
   );
 }
 
-/** Première photo du plat enregistré qui porte ce nom, s'il y en a une. */
-const photoOf = (dishes, text) => {
-  const d = text && findDish(dishes, text);
-  return d && d.ph && d.ph[0];
+/** Les plats d'un repas, dans l'ordre. Les repas écrits avant les listes n'ont qu'un texte : un seul plat. */
+export const mealItems = (doc, k) => {
+  const l = doc[k + 'l'];
+  return Array.isArray(l) && l.length ? l : doc[k] ? [doc[k]] : [];
 };
+
+/** Photo principale du premier plat enregistré du repas qui en a une. */
+const photoOf = (dishes, items) => {
+  for (const t of items) {
+    const d = findDish(dishes, t);
+    if (d && d.ph && d.ph[0]) return d.ph[0];
+  }
+  return null;
+};
+
+/** Les plats d'une case de la semaine : un seul plat garde plusieurs lignes, plusieurs plats ont une ligne chacun. */
+function MealText({ items, max, empty }) {
+  if (!items.length) return <span class="wktx">{empty}</span>;
+  if (items.length === 1) return <span class="wktx">{items[0]}</span>;
+  const shown = items.length > max ? items.slice(0, max - 1) : items;
+  return (
+    <span class="wkl">
+      {shown.map((t, i) => <span class="wki" key={i}>{t}</span>)}
+      {shown.length < items.length && <span class="wki more">+{items.length - shown.length} autre{items.length - shown.length > 1 ? 's' : ''}</span>}
+    </span>
+  );
+}
 
 export function Menus() {
   const s = useStore();
@@ -82,12 +104,13 @@ function Week({ seg }) {
     const d = addDays(start, i);
     const id = ymd(d);
     const doc = s.menus[id] || {};
-    return { d, id, doc, m: doc.m || '', s: doc.s || '' };
+    const m = mealItems(doc, 'm'), sl = mealItems(doc, 's');
+    return { d, id, doc, m: m.join(' · '), s: sl.join(' · '), L: { m, s: sl } };
   });
   const label = { m: 'Midi', s: 'Soir' };
   const desk = useDesktop();
   const wide = useWide();
-  const open = (x, k) => setEdit({ id: x.id, k, v: x[k], meal: mealOf(x.doc, k), title: `${label[k]} · ${dayName(x.d)} ${shortDate(x.d)}` });
+  const open = (x, k) => setEdit({ id: x.id, k, l: x.L[k], meal: mealOf(x.doc, k), title: `${label[k]} · ${dayName(x.d)} ${shortDate(x.d)}` });
   const say = (x, k) => `${label[k]} ${dayName(x.d)} ${shortDate(x.d)} : ${x[k] || 'vide'}${peopleText(mealOf(x.doc, k), s.members)}`;
   const weekNav = (
     <div class={desk ? 'weeknav desk' : 'weeknav'}>
@@ -107,10 +130,11 @@ function Week({ seg }) {
           {['m', 's'].map((k) => (
             <button type="button" class={'wkc' + (x[k] ? '' : ' none')} key={k} onClick={() => open(x, k)}
               aria-label={say(x, k)}>
-              {photoOf(s.dishes, x[k]) && <img class="wkphoto" src={photoOf(s.dishes, x[k])} alt="" />}
-              {hasPeople(mealOf(x.doc, k)) ? (
-                <span class="wkt"><span class="wktx">{x[k] || '+'}</span><People meal={mealOf(x.doc, k)} members={s.members} /></span>
-              ) : <span>{x[k] || '+'}</span>}
+              {photoOf(s.dishes, x.L[k]) && <img class="wkphoto" src={photoOf(s.dishes, x.L[k])} alt="" />}
+              <span class="wkt">
+                <MealText items={x.L[k]} max={hasPeople(mealOf(x.doc, k)) ? 2 : 3} empty="+" />
+                <People meal={mealOf(x.doc, k)} members={s.members} />
+              </span>
             </button>
           ))}
         </div>
@@ -134,8 +158,10 @@ function Week({ seg }) {
             ...days.map((x) => (
               <button type="button" key={k + x.id} class={'wcell' + (x.id === t0 ? ' today' : '') + (x[k] ? '' : ' none')}
                 aria-label={say(x, k)} onClick={() => open(x, k)}>
-                {photoOf(s.dishes, x[k]) && <img class="wphoto" src={photoOf(s.dishes, x[k])} alt="" />}
-                <span>{x[k] || '+ Ajouter'}</span>
+                {photoOf(s.dishes, x.L[k]) && <img class="wphoto" src={photoOf(s.dishes, x.L[k])} alt="" />}
+                {x.L[k].length > 1 ? (
+                  <ol class="wlist">{x.L[k].map((t, i) => <li key={i}>{t}</li>)}</ol>
+                ) : <span>{x[k] || '+ Ajouter'}</span>}
                 <People meal={mealOf(x.doc, k)} members={s.members} />
               </button>
             ))
@@ -165,13 +191,18 @@ function Week({ seg }) {
  *  le bouton « i » ouvre leurs ingrédients et leur recette. Un texte libre reste possible. */
 function MenuSheet({ edit, onClose }) {
   const s = useStore();
-  const [v, setV] = useState(edit.v);
+  const [l, setL] = useState(edit.l); // les plats du repas, dans l'ordre
+  const [v, setV] = useState('');
   const [open, setOpen] = useState(false);
   const [info, setInfo] = useState(null);
   const [e, setE] = useState(edit.meal.e);
   const [c, setC] = useState(edit.meal.c);
   const [g, setG] = useState(edit.meal.g);
-  const save = () => { setMeal(edit.id, edit.k, { t: v, e, c, g }); onClose(); };
+  // Un texte tapé mais pas encore ajouté compte aussi : on n'oublie rien en enregistrant.
+  const save = () => { setMeal(edit.id, edit.k, { l: v.trim() ? [...l, v] : l, e, c, g }); onClose(); };
+  const full = l.length >= MAX_MEAL_DISHES;
+  const add = (t) => { if (t.trim() && !full) setL([...l, t.trim()]); setV(''); };
+  const move = (i, d) => { const x = [...l]; [x[i], x[i + d]] = [x[i + d], x[i]]; setL(x); };
   const members = s.members;
   const toggle = (id) => setE(e.includes(id) ? e.filter((x) => x !== id) : [...e, id]);
   const everyone = members.length > 0 && members.every((m) => e.includes(m.id));
@@ -190,16 +221,39 @@ function MenuSheet({ edit, onClose }) {
   // Les plats marqués « Midi » ou « Soir » (selon le repas) passent en premier. Champ vide : on propose ces plats-là.
   const tag = slotTag(edit.k);
   const first = (l) => [...l.filter((d) => hasTag(d, tag)), ...l.filter((d) => !hasTag(d, tag))];
-  const ideas = !v.trim() ? s.dishes.filter((d) => hasTag(d, tag)).slice(0, 6) : [];
-  const sugg = ideas.length ? ideas : open ? first(searchDishes(s.dishes, v, { max: 50 })).filter((d) => d !== match).slice(0, 6) : [];
+  const chosen = (d) => l.some((t) => findDish([d], t));
+  const ideas = !v.trim() && (open || !l.length) ? s.dishes.filter((d) => hasTag(d, tag) && !chosen(d)).slice(0, 6) : [];
+  const sugg = ideas.length ? ideas : open && v.trim() ? first(searchDishes(s.dishes, v, { max: 50 })).filter((d) => d !== match).slice(0, 6) : [];
   return (
     <Sheet title={edit.title} onCancel={onClose} onSave={save} label={'Menu du ' + edit.title}>
-      <form class="field" onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <label for="mv">Au menu</label>
-        <div class="acin">
-          <input id="mv" class="input" value={v} maxLength={200} placeholder="Quelques mots…" autoComplete="off"
+      <form class="field" onSubmit={(e) => { e.preventDefault(); v.trim() ? add(v) : save(); }}>
+        <label for="mv">Au menu{l.length > 1 ? ' · ' + l.length + ' plats' : ''}</label>
+        {l.length > 0 && (
+          <ol class="mlist" aria-label="Plats du repas">
+            {l.map((t, i) => {
+              const d = findDish(s.dishes, t);
+              return (
+                <li class="mlrow" key={i + t}>
+                  {d && d.ph && d.ph[0] ? <img class="dishthumb sm" src={d.ph[0]} alt="" /> : <span class="mlnum" aria-hidden="true">{i + 1}</span>}
+                  <span class="mlname">{t}</span>
+                  {hasInfo(d) && <button type="button" class="ibtn" aria-label={'Ingrédients et recette : ' + d.n} onClick={() => setInfo(d.id)}><Info /></button>}
+                  {l.length > 1 && <>
+                    <button type="button" class="iconbtn sm" aria-label={'Monter ' + t} disabled={!i} onClick={() => move(i, -1)}><Up /></button>
+                    <button type="button" class="iconbtn sm" aria-label={'Descendre ' + t} disabled={i === l.length - 1} onClick={() => move(i, 1)}><Down /></button>
+                  </>}
+                  <button type="button" class="iconbtn sm" aria-label={'Retirer ' + t} onClick={() => setL(l.filter((_, k) => k !== i))}>✕</button>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        <div class="acin addrow">
+          <input id="mv" class="input" value={v} maxLength={200} placeholder={l.length ? (full ? 'Le repas est complet' : 'Ajouter un autre plat…') : 'Quelques mots…'}
+            autoComplete="off" disabled={full} enterKeyHint="done"
             aria-describedby={sugg.length ? 'mv-sugg' : undefined}
+            onFocus={() => setOpen(true)}
             onInput={(e) => { setV(e.target.value); setOpen(true); }} />
+          {v.trim() && <button type="submit" class="btn small">Ajouter</button>}
           {hasInfo(match) && (
             <button type="button" class="ibtn" aria-label={'Ingrédients et recette : ' + match.n} onClick={() => setInfo(match.id)}><Info /></button>
           )}
@@ -210,7 +264,7 @@ function MenuSheet({ edit, onClose }) {
             {sugg.map((d) => (
               <div class="suggrow" key={d.id}>
                 {d.ph && d.ph[0] && <img class="dishthumb sm" src={d.ph[0]} alt="" />}
-                <button type="button" class="suggname" onClick={() => { setV(d.n); setOpen(false); }}>
+                <button type="button" class="suggname" aria-label={'Ajouter ' + d.n} onClick={() => add(d.n)}>
                   <b>{d.n}</b>
                   {dishMeta(d, s.members) && <span>{dishMeta(d, s.members)}</span>}
                   <DishTags dish={d} />
@@ -254,8 +308,8 @@ function MenuSheet({ edit, onClose }) {
           </div>
         </div>
       </div>
-      {(edit.v || hasPeople(edit.meal)) && (
-        <button type="button" class="btn red" onClick={() => { setMeal(edit.id, edit.k, { t: '' }); onClose(); }}>Effacer ce repas</button>
+      {(edit.l.length > 0 || hasPeople(edit.meal)) && (
+        <button type="button" class="btn red" onClick={() => { setMeal(edit.id, edit.k, { l: [] }); onClose(); }}>Effacer ce repas</button>
       )}
     </Sheet>
   );

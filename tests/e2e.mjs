@@ -212,7 +212,8 @@ try {
   await a.getByRole('dialog').getByText('500 g de bœuf haché').waitFor();
   await a.getByRole('button', { name: '‹ Retour au repas' }).click();
   await a.locator('.suggname', { hasText: 'Lasagnes de Mamie' }).click();
-  await assert.equal(await a.getByLabel('Au menu').inputValue(), 'Lasagnes de Mamie');
+  await a.locator('.mlrow', { hasText: 'Lasagnes de Mamie' }).waitFor();
+  assert.equal(await a.getByLabel('Au menu').inputValue(), '');
   await a.getByRole('button', { name: 'Ingrédients et recette : Lasagnes de Mamie' }).waitFor();
   await a.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
   await a.locator('.wkr', { hasText: 'Lasagnes de Mamie' }).locator('.wkphoto').waitFor();
@@ -232,6 +233,45 @@ try {
     assert.ok(box.y + box.height <= 844 - 70, 'dimanche toujours visible sans défiler : ' + (box.y + box.height));
   }
   await shot(a, '06e-semaine');
+  step('Repas : plusieurs plats dans un repas, et les réordonner');
+  await a.locator('.wkc', { hasText: 'Lasagnes de Mamie' }).click();
+  await a.getByLabel(/^Au menu/).fill('Taboulé');
+  await a.getByLabel(/^Au menu/).press('Enter');
+  await a.getByLabel(/^Au menu/).fill('Tarte aux pommes');
+  await a.getByRole('dialog').getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await a.getByText('Au menu · 3 plats').waitFor();
+  await a.getByRole('button', { name: 'Monter Tarte aux pommes' }).click();
+  await a.getByRole('button', { name: 'Monter Lasagnes de Mamie' }).waitFor();
+  assert.deepEqual(await a.locator('.mlname').allTextContents(), ['Lasagnes de Mamie', 'Tarte aux pommes', 'Taboulé']);
+  await a.getByRole('button', { name: 'Descendre Lasagnes de Mamie' }).click();
+  assert.deepEqual(await a.locator('.mlname').allTextContents(), ['Tarte aux pommes', 'Lasagnes de Mamie', 'Taboulé']);
+  await a.getByRole('button', { name: 'Monter Taboulé' }).click();
+  await a.getByRole('button', { name: 'Monter Taboulé' }).click();
+  assert.deepEqual(await a.locator('.mlname').allTextContents(), ['Taboulé', 'Tarte aux pommes', 'Lasagnes de Mamie']);
+  await shot(a, '06e2-plusieurs-plats');
+  await a.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+  {
+    const cell = a.locator('.wkc', { hasText: 'Taboulé' });
+    await cell.locator('.wki.more').waitFor();
+    // Avec les photos de profil, la case montre 2 lignes : le premier plat et « +2 autres ».
+    assert.deepEqual(await cell.locator('.wki').allTextContents(), ['Taboulé', '+2 autres']);
+    await a.getByRole('button', { name: /Taboulé · Tarte aux pommes · Lasagnes de Mamie/ }).waitFor();
+    await cell.locator('.wkphoto').waitFor(); // la photo des lasagnes, même en 3e position
+    const box = await a.locator('.wkr').last().boundingBox();
+    assert.ok(box.y + box.height <= 844 - 70, 'dimanche toujours visible : ' + (box.y + box.height));
+  }
+  await a.locator('.wkc', { hasText: 'Taboulé' }).click();
+  await a.getByRole('button', { name: 'Retirer Tarte aux pommes' }).click();
+  await a.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+  await a.getByRole('button', { name: /Taboulé · Lasagnes de Mamie, cuisine/ }).waitFor();
+  await shot(a, '06e3-semaine-plats');
+  // La liste des plats reste lisible sur iPad (portrait, paysage) et sur ordinateur.
+  for (const [w, h, name] of [[820, 1180, 'ipad'], [1180, 820, 'ipad-paysage'], [1440, 900, 'pc']]) {
+    await a.setViewportSize({ width: w, height: h });
+    await a.getByRole('button', { name: /Taboulé · Lasagnes de Mamie, cuisine/ }).waitFor();
+    await shot(a, '06e4-' + name);
+  }
+  await a.setViewportSize({ width: 390, height: 844 });
   step('Repas : étiquettes, temps et bandeau de catégories');
   await a.getByRole('button', { name: /^Plats · / }).click();
   await a.getByRole('button', { name: '+ Nouveau plat' }).click();
