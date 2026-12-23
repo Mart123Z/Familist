@@ -3,6 +3,7 @@ import { frameUrl } from '../lib/frames.js';
 import { useStore, setState } from '../lib/store.js';
 import { compressImage, initial } from '../lib/util.js';
 import { photoInfo } from '../lib/photo.js';
+import { isIOS } from '../lib/install.js';
 import { keepOriginal } from '../lib/drive.js';
 import { FullPhoto } from './Drive.jsx';
 import { Check, Camera } from './icons.jsx';
@@ -89,9 +90,9 @@ export function Toast() {
 const touch = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 
 /** Champ de fichier caché : `camera` ouvre directement l'appareil photo. */
-function FileField({ camera, disabled, onFile }) {
+function FileField({ camera, accept = 'image/*', disabled, onFile }) {
   return (
-    <input type="file" accept="image/*" capture={camera ? 'environment' : undefined} class="sr" tabIndex={-1} disabled={disabled}
+    <input type="file" accept={accept} capture={camera ? 'environment' : undefined} class="sr" tabIndex={-1} disabled={disabled}
       onChange={(e) => {
         const f = e.target.files && e.target.files[0];
         e.target.value = '';
@@ -105,16 +106,23 @@ function FileField({ camera, disabled, onFile }) {
  * Sur téléphone, il propose « Prendre une photo » ou « Choisir dans la galerie » :
  * depuis Android 14, un simple champ « image » n'ouvre que la galerie, sans l'appareil photo.
  * `keep` : garder aussi l'original, pour l'envoyer dans Google Drive.
- * `gif` : un GIF animé reste animé (sinon, seule sa première image est gardée).
+ * `motion` : accepter aussi ce qui bouge (GIF, vidéo, photo animée) ; `onPhoto` reçoit alors l'animation,
+ * puis la photo fixe s'il y en a une.
  */
-export function PhotoInput({ onPhoto, children, class: cls = 'addphoto', label = 'Ajouter une photo', size = 1024, keep, gif }) {
+export function PhotoInput({ onPhoto, children, class: cls = 'addphoto', label = 'Ajouter une photo', size = 1024, keep, motion }) {
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState(false);
   const take = async (f) => {
     setMenu(false);
     setBusy(true);
     try {
-      const preview = (gif && await (await import('../lib/gif.js')).animatedGif(f)) || await compressImage(f, size);
+      const moving = motion && await (await import('../lib/gif.js')).animated(f);
+      if (moving) {
+        onPhoto(moving, await compressImage(f, size).catch(() => ''));
+        setBusy(false);
+        return;
+      }
+      const preview = await compressImage(f, size);
       onPhoto(keep ? await keepOriginal(f, preview) : preview);
     } catch (err) { toast(err.message); }
     setBusy(false);
@@ -122,7 +130,7 @@ export function PhotoInput({ onPhoto, children, class: cls = 'addphoto', label =
   if (!touch()) {
     return (
       <label class={cls} aria-label={label}>
-        <FileField disabled={busy} onFile={take} />
+        <FileField accept={motion ? 'image/*,video/*' : undefined} disabled={busy} onFile={take} />
         {busy ? '…' : children}
       </label>
     );
@@ -134,7 +142,9 @@ export function PhotoInput({ onPhoto, children, class: cls = 'addphoto', label =
         <Sheet title="Photo" onCancel={() => setMenu(false)}>
           <div class="stack">
             <label class="btn photochoice"><FileField camera onFile={take} /><Camera />Prendre une photo</label>
-            <label class="btn ghost photochoice"><FileField onFile={take} />Choisir dans la galerie</label>
+            <label class="btn ghost photochoice"><FileField accept={motion ? 'image/*,video/*' : undefined} onFile={take} />Choisir dans la galerie</label>
+            {motion && <p class="note" style="margin:0">Seules les 3 premières secondes d’une vidéo sont gardées, sans le son.</p>}
+            {motion && isIOS() && <p class="note" style="margin:0">Pour une Live Photo : l’iPhone ne donne ici que l’image fixe. Dans l’app Photos, ouvrez-la, touchez le bouton « … », puis « Enregistrer comme vidéo ». Choisissez ensuite cette vidéo ici : elle bougera.</p>}
           </div>
         </Sheet>
       )}

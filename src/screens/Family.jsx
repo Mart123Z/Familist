@@ -175,6 +175,7 @@ function EditMe({ me, color, taken, onClose }) {
   const [name, setName] = useState(me.name);
   const [c, setC] = useState(color);
   const [av, setAv] = useState(me.av || '');
+  const [still, setStill] = useState(''); // la même photo, sans mouvement
   const [nf, setNf] = useState(me.nf || '');
   const [nc, setNc] = useState(me.nc || '');
   const [fr, setFr] = useState(me.fr || '');
@@ -214,10 +215,11 @@ function EditMe({ me, color, taken, onClose }) {
         )}
         {mode === 'p' && (
           <div class="stack" style="gap:8px">
-            <PhotoInput gif class="btn ghost" label="Choisir une photo ou un GIF de profil" onPhoto={(url) => setAv('p:' + url)} size={256}>
-              {av.startsWith('p:') ? 'Changer de photo ou de GIF' : 'Choisir une photo ou un GIF'}
+            <PhotoInput motion class="btn ghost" label="Choisir une photo de profil" onPhoto={(url, fixed) => { setAv('p:' + url); setStill(fixed || ''); }} size={256}>
+              {av.startsWith('p:') ? 'Changer de photo' : 'Photo, GIF ou vidéo'}
             </PhotoInput>
-            {av.startsWith('p:') && <button type="button" class="link danger-text" style="align-self:flex-start" onClick={() => setAv('')}>{av.startsWith('p:data:image/gif') ? 'Retirer le GIF' : 'Retirer la photo'}</button>}
+            {still && av.startsWith('p:data:image/gif') && <button type="button" class="link" style="align-self:flex-start" onClick={() => setAv('p:' + still)}>Garder la photo sans mouvement</button>}
+            {av.startsWith('p:') && <button type="button" class="link danger-text" style="align-self:flex-start" onClick={() => setAv('')}>Retirer la photo</button>}
           </div>
         )}
       </div>
