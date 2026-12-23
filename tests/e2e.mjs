@@ -32,12 +32,16 @@ async function person() {
   return page;
 }
 // Le bouton + est caché tant qu'un champ a le focus (clavier ouvert sur téléphone).
-const fabTask = async (page) => {
+const fabShown = async (page) => {
   for (let k = 0; k < 20; k++) {
     await page.evaluate(() => document.activeElement && document.activeElement.blur());
     await page.waitForTimeout(150);
-    if (await page.getByRole('button', { name: 'Ajouter : Tâche' }).isVisible()) break;
+    if (await page.getByRole('button', { name: 'Ajouter : Tâche' }).isVisible()) return;
   }
+  throw new Error('le bouton « + » ne revient pas');
+};
+const fabTask = async (page) => {
+  await fabShown(page);
   await page.getByRole('button', { name: 'Ajouter : Tâche' }).click();
 };
 const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` });
@@ -454,9 +458,8 @@ try {
     await a.getByLabel('Ajouter à Garage').fill('Ranger les outils');
     await a.getByLabel('Ajouter à Garage').press('Enter');
     await a.locator('.section.rem', { hasText: 'Garage' }).getByText('Ranger les outils').waitFor();
-    await a.evaluate(() => document.activeElement && document.activeElement.blur());
     // Le bouton « + » revient quand le champ perd le focus : on attend, puis on sort la catégorie de dessous.
-    await a.getByRole('button', { name: 'Ajouter : Tâche' }).waitFor();
+    await fabShown(a);
     await a.getByRole('button', { name: 'Modifier la catégorie Garage' }).evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await a.getByRole('button', { name: 'Modifier la catégorie Garage' }).click();
     await shot(a, '07g-categorie');
@@ -568,7 +571,7 @@ try {
   await b.locator('.row', { hasText: 'Alice' }).locator('.avatar.framed .avframe').waitFor();
   await a.getByRole('button', { name: 'Modifier', exact: true }).click();
   await a.getByRole('button', { name: 'Photo', exact: true }).click();
-  await a.getByRole('button', { name: 'Choisir une photo ou un GIF de profil' }).click();
+  await a.getByRole('button', { name: 'Choisir une photo de profil' }).click();
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
   await a.locator('label', { hasText: 'Choisir dans la galerie' }).locator('input').setInputFiles({ name: 'moi.png', mimeType: 'image/png', buffer: png });
   await a.locator('.sheet .avpick .avatar.pic img').waitFor();
@@ -594,7 +597,7 @@ try {
   for (const [buffer, same] of [[light, true], [heavy, false]]) {
     const old = await b.locator('.row', { hasText: 'Alice' }).locator('.avatar.pic img').getAttribute('src');
     await a.getByRole('button', { name: 'Modifier', exact: true }).click();
-    await a.getByRole('button', { name: 'Choisir une photo ou un GIF de profil' }).click();
+    await a.getByRole('button', { name: 'Choisir une photo de profil' }).click();
     await a.locator('label', { hasText: 'Choisir dans la galerie' }).locator('input').setInputFiles({ name: 'moi.gif', mimeType: 'image/gif', buffer });
     await a.waitForFunction((o) => { const i = document.querySelector('.sheet .avpick .avatar.pic img'); return i && i.src !== o && i.src.startsWith('data:image/gif'); }, old, { timeout: 60000 });
     await a.getByRole('button', { name: 'Enregistrer' }).click();
@@ -610,6 +613,49 @@ try {
       const total = Array.from({ length: r.numFrames() }, (_, i) => r.frameInfo(i).delay).reduce((x, y) => x + y);
       assert.equal(total, 300, 'la durée ne change pas');
     }
+  }
+
+  step('Photo de profil : vidéo (3 secondes au plus) et photo animée');
+  // Vidéo de 4 secondes, filmée dans le navigateur ; la photo animée est un JPEG suivi d'une vidéo MP4.
+  const film = (type, ms) => a.evaluate(async ([mimeType, time]) => {
+    const c = Object.assign(document.createElement('canvas'), { width: 320, height: 240 });
+    const x = c.getContext('2d');
+    let k = 0;
+    const draw = setInterval(() => { x.fillStyle = `hsl(${k * 9} 80% 50%)`; x.fillRect(0, 0, 320, 240); x.fillStyle = '#fff'; x.fillRect(60 + (k++ * 5) % 200, 90, 40, 40); }, 40);
+    const rec = new MediaRecorder(c.captureStream(25), { mimeType });
+    const parts = [];
+    rec.ondataavailable = (e) => parts.push(e.data);
+    const end = new Promise((r) => { rec.onstop = r; });
+    rec.start();
+    await new Promise((r) => setTimeout(r, time));
+    rec.stop();
+    await end;
+    clearInterval(draw);
+    const b64 = async (blob) => { const u = new Uint8Array(await blob.arrayBuffer()); let t = ''; u.forEach((v) => { t += String.fromCharCode(v); }); return btoa(t); };
+    return [await b64(new Blob(parts)), c.toDataURL('image/jpeg').split(',')[1]];
+  }, [type, ms]).then((l) => l.map((t) => Buffer.from(t, 'base64')));
+  const [[clip], [mp4, jpeg]] = await Promise.all([film('video/webm', 4000), film('video/mp4;codecs=vp9', 1500)]);
+  for (const file of [
+    { name: 'moi.webm', mimeType: 'video/webm', buffer: clip },
+    { name: 'moi.jpg', mimeType: 'image/jpeg', buffer: Buffer.concat([jpeg, mp4]) }
+  ]) {
+    const before = await a.locator('.row', { hasText: 'Alice' }).locator('.avatar.pic img').getAttribute('src');
+    await a.getByRole('button', { name: 'Modifier', exact: true }).click();
+    await a.getByRole('button', { name: 'Choisir une photo de profil' }).click();
+    if (file.name === 'moi.webm') await shot(a, '09d-choix-animation');
+    await a.locator('label', { hasText: 'Choisir dans la galerie' }).locator('input').setInputFiles(file);
+    await a.waitForFunction((o) => { const i = document.querySelector('.sheet .avpick .avatar.pic img'); return i && i.src !== o && i.src.startsWith('data:image/gif'); }, before, { timeout: 60000 });
+    const g = new GifReader(Buffer.from((await a.locator('.sheet .avpick .avatar.pic img').getAttribute('src')).split(',')[1], 'base64'));
+    const cs = Array.from({ length: g.numFrames() }, (_, i) => g.frameInfo(i).delay).reduce((x, y) => x + y);
+    if (file.name === 'moi.webm') assert.ok(cs > 270 && cs <= 300, `la vidéo est coupée à 3 secondes (${cs})`);
+    else {
+      assert.ok(cs > 80 && cs < 200, `la photo animée garde sa durée (${cs})`);
+      // On peut préférer la photo fixe.
+      await a.getByRole('button', { name: 'Garder la photo sans mouvement' }).click();
+      await a.locator('.sheet .avpick .avatar.pic img[src^="data:image/jpeg"]').waitFor();
+    }
+    await a.getByRole('button', { name: 'Enregistrer' }).click();
+    await a.waitForFunction((o) => [...document.querySelectorAll('.row .avatar.pic img')].some((i) => i.src !== o), before);
   }
 
   step('Tableau blanc : post-it, forme, dessin, gomme');
