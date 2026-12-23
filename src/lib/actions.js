@@ -244,10 +244,15 @@ export const clearBoard = (ids) => {
 /* ---------- Menus ---------- */
 
 export const setMenu = (date, key, text) => quiet(setDoc(fdoc('menus', date), { [key]: text.trim() }, { merge: true }));
-/** Un repas (k = « m » midi ou « s » soir) : le plat, qui mange (ke), qui cuisine (kc) et les invités en plus (kg). */
-export const setMeal = (date, k, { t, e = [], c = '', g = 0 }) => quiet(setDoc(fdoc('menus', date), {
-  [k]: t.trim(), [k + 'e']: e.slice(0, 50), [k + 'c']: c || '', [k + 'g']: Math.max(0, Math.min(99, g | 0))
-}, { merge: true }));
+/** Un repas (k = « m » midi ou « s » soir) : la liste ordonnée des plats (kl, et k en texte : « Entrée · Plat · Dessert »),
+ *  qui mange (ke), qui cuisine (kc) et les invités en plus (kg). */
+export const MAX_MEAL_DISHES = 12;
+export const setMeal = (date, k, { l = [], e = [], c = '', g = 0 }) => {
+  const list = l.map((x) => x.trim().slice(0, 200)).filter(Boolean).slice(0, MAX_MEAL_DISHES);
+  return quiet(setDoc(fdoc('menus', date), {
+    [k]: list.join(' · '), [k + 'l']: list, [k + 'e']: e.slice(0, 50), [k + 'c']: c || '', [k + 'g']: Math.max(0, Math.min(99, g | 0))
+  }, { merge: true }));
+};
 
 /* ---------- Plats (repas avec ingrédients et recette, partagés avec la famille) ---------- */
 
