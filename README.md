@@ -5,7 +5,8 @@ Courses, tâches et menus partagés en famille. Application web installable sur 
 - **Courses** : « À acheter » pour le magasin, « Catalogue » pour remplir la liste (232 produits de départ, par magasin et rayon).
   « Pas trouvé » garde un produit pour la prochaine fois, « Terminer les courses » vide le reste de la liste.
 - **Tâches** : listes Famille, Perso et Pro (renommables, on peut en ajouter), catégories, échéance, personne qui s’en occupe,
-  étapes, notes, photos, commentaires, tri, archives. Perso et Pro sont privées ; une tâche peut être partagée avec la famille.
+  étapes, notes, photos, commentaires, archives, tri par catégorie, date ou personne ;
+  dans chaque catégorie, les tâches suivent l’ordre fait à la main ou leur échéance. Perso et Pro sont privées ; une tâche peut être partagée avec la famille.
 - **Repas** : le menu de la semaine (midi et soir) et les **plats** de la famille, avec ingrédients et recette.
   En écrivant un repas, les plats déjà enregistrés s’affichent sous le champ ; le bouton « i » ouvre leurs ingrédients et leur recette.
 - **Famille** : comptes personnels (e-mail ou Google), code familial pour rejoindre, couleur de chacun, thème clair ou sombre,
