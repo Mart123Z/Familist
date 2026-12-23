@@ -15,6 +15,7 @@ export function Tasks({ fabRef, focus, onFocused }) {
   const lists = getLists(s);
   const [lid, setLid] = usePref('tasks-list', 'fam');
   const [sort, setSort] = usePref('tasks-order', 'cat');
+  const [inCat, setInCat] = usePref('tasks-incat', 'man'); // dans une catégorie : 'man' (ordre à la main) ou 'due' (échéance)
   const [showDone, setShowDone] = usePref('tasks-showdone', true);
   const [extraCats, setExtraCats] = useState([]);
   const [catEdit, setCatEdit] = useState(null); // catégorie dont on ouvre le menu
@@ -55,7 +56,8 @@ export function Tasks({ fabRef, focus, onFocused }) {
   const people = Object.fromEntries(s.members.map((m) => [m.id, m]));
   const perso = !list.family;
   const sortKey = perso && sort === 'who' ? 'due' : sort;
-  const arrange = arr && sortKey === 'cat';
+  const catDue = sortKey === 'cat' && inCat === 'due';
+  const arrange = arr && sortKey === 'cat' && !catDue;
 
   // « + » : saisie rapide, comme « Nouveau rappel » dans Rappels.
   fabRef.current = () => {
@@ -100,10 +102,10 @@ export function Tasks({ fabRef, focus, onFocused }) {
     const [k, o] = key(t);
     (G[k] = G[k] || { o, a: [] }).a.push(t);
   });
-  // Ordre manuel (poignée ≡) dans le tri par catégorie, sinon par date.
+  // Tri par catégorie : ordre manuel (poignée ≡), ou échéance si on l'a choisi. Autres tris : par date.
   const manual = (t) => (t.ord != null ? t.ord : t.createdAt || 0);
   const catRank = (c) => { const i = (list.cats || []).indexOf(c); return i < 0 ? 1e6 : i; };
-  const byOrder = sortKey === 'cat' ? (a, b) => manual(a) - manual(b) : (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '').localeCompare(b.time || '') || (a.createdAt || 0) - (b.createdAt || 0);
+  const byOrder = sortKey === 'cat' && !catDue ? (a, b) => manual(a) - manual(b) : (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '').localeCompare(b.time || '') || (a.createdAt || 0) - (b.createdAt || 0);
   const groups = Object.keys(G).sort((a, b) => G[a].o - G[b].o || (sortKey === 'cat' ? catRank(a) - catRank(b) : 0) || a.localeCompare(b, 'fr')).map((k) => ({
     name: k,
     tasks: G[k].a.sort(byOrder),
@@ -197,11 +199,14 @@ export function Tasks({ fabRef, focus, onFocused }) {
 
   const arrBtn = active.length > 0 && (
     <button type="button" class={arrange ? 'btn small arrdone' : 'arrbtn'} aria-label={arrange ? 'Terminé' : 'Réorganiser'} title="Réorganiser" aria-pressed={arrange ? 'true' : 'false'}
-      onClick={() => { if (sortKey !== 'cat') { setSort('cat'); setArrange(true); } else setArrange(!arr); }}>
+      onClick={() => { setSort('cat'); setInCat('man'); setArrange(!arrange); }}>
       {arrange ? 'Terminé' : <><Grip /><span class="arrlbl">Réorganiser</span></>}
     </button>
   );
   const sortOpts = [['cat', 'Catégorie'], ['due', 'Date'], ['who', 'Personne']].filter(([k]) => !(perso && k === 'who'));
+  // Second choix, seulement par catégorie : l'ordre des tâches à l'intérieur de chacune.
+  const inCatOpts = [['man', 'Mon ordre'], ['due', 'Échéance']];
+  const pickInCat = (k) => { setInCat(k); if (k === 'due') setArrange(false); };
   const countOf = (l) => tasksOf(l, tasks, s).filter((t) => !t.done && !t.archived).length;
   const pickList = (id) => { setLid(id); setArch(false); setBin(false); setExtraCats([]); if (desk) setOpen(null); };
 
@@ -279,13 +284,13 @@ export function Tasks({ fabRef, focus, onFocused }) {
           </>
         )}
         {catEdit && (() => {
-          const inCat = pool.filter((t) => t.cat === catEdit);
-          const mine = inCat.filter((t) => canEdit(t, s));
-          const others = inCat.length - mine.length;
+          const catTasks = pool.filter((t) => t.cat === catEdit);
+          const mine = catTasks.filter((t) => canEdit(t, s));
+          const others = catTasks.length - mine.length;
           const close = () => setCatEdit(null);
           return (
             <Sheet title={catEdit} onCancel={close}>
-              <p class="small muted" style="margin:0">{inCat.length ? plural(inCat.length, 'tâche') + ' dans cette catégorie.' : 'Aucune tâche dans cette catégorie.'}</p>
+              <p class="small muted" style="margin:0">{catTasks.length ? plural(catTasks.length, 'tâche') + ' dans cette catégorie.' : 'Aucune tâche dans cette catégorie.'}</p>
               <button type="button" class="btn soft" onClick={() => { setCatRen(catEdit); close(); }}>Renommer</button>
               <button type="button" class="btn soft danger-text" onClick={() => { setCatDel({ name: catEdit, withTasks: false }); close(); }}>
                 {mine.length ? 'Supprimer la catégorie (garder les tâches)' : 'Supprimer la catégorie'}
@@ -362,6 +367,14 @@ export function Tasks({ fabRef, focus, onFocused }) {
                 <button type="button" key={k} class="sortbtn" aria-pressed={sortKey === k ? 'true' : 'false'} onClick={() => setSort(k)}>{l}</button>
               ))}
             </section>
+            {sortKey === 'cat' && (
+              <section class="section incat" style="gap:6px" role="group" aria-label="Ordre dans chaque catégorie">
+                <h2 class="cap" style="margin-bottom:4px">Dans chaque catégorie</h2>
+                {inCatOpts.map(([k, l]) => (
+                  <button type="button" key={k} class="sortbtn" aria-pressed={inCat === k ? 'true' : 'false'} onClick={() => pickInCat(k)}>{l}</button>
+                ))}
+              </section>
+            )}
           </div>
           <div class="pane mid3">{tasksView}</div>
           {/* iPad en portrait : pas de colonne, la même fiche s'ouvre en fenêtre (la saisie survit à la rotation). */}
@@ -397,6 +410,14 @@ export function Tasks({ fabRef, focus, onFocused }) {
         ))}
         <span class="sortsend">{arrBtn}</span>
       </div>
+      {sortKey === 'cat' && (
+        <div class="sorts incat" role="group" aria-label="Ordre dans chaque catégorie">
+          <span>Dans chaque catégorie</span>
+          {inCatOpts.map(([k, l]) => (
+            <button type="button" key={k} aria-pressed={inCat === k ? 'true' : 'false'} onClick={() => pickInCat(k)}>{l}</button>
+          ))}
+        </div>
+      )}
 
       {tasksView}
       {open && <TaskSheet task={open} onClose={() => setOpen(null)} />}

@@ -440,6 +440,9 @@ try {
     await a.getByLabel('Ajouter à Garage').press('Enter');
     await a.locator('.section.rem', { hasText: 'Garage' }).getByText('Ranger les outils').waitFor();
     await a.evaluate(() => document.activeElement && document.activeElement.blur());
+    // Le bouton « + » revient quand le champ perd le focus : on attend, puis on sort la catégorie de dessous.
+    await a.getByRole('button', { name: 'Ajouter : Tâche' }).waitFor();
+    await a.getByRole('button', { name: 'Modifier la catégorie Garage' }).evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await a.getByRole('button', { name: 'Modifier la catégorie Garage' }).click();
     await shot(a, '07g-categorie');
     await a.getByRole('dialog').getByRole('button', { name: 'Renommer' }).click();
@@ -828,6 +831,66 @@ try {
     assert.equal(await size(a), '1.25');
     await a.getByLabel('Taille de l’interface').selectOption({ label: 'Normale' });
     await a.waitForFunction(() => getComputedStyle(document.documentElement).zoom === '1');
+  }
+
+  step('Tâches : par échéance dans chaque catégorie');
+  {
+    await a.getByRole('navigation').getByRole('button', { name: 'Tâches' }).click();
+    await a.getByRole('button', { name: '+ Liste' }).click();
+    await a.getByLabel('Nom de la liste').fill('Rénovation');
+    await a.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+    await a.getByRole('heading', { name: 'Rénovation' }).waitFor();
+    const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    const cats = { Travaux: [['Choisir la peinture', null], ['Poser le parquet', 20], ['Payer l’acompte', -2], ['Appeler l’électricien', 1]], Achats: [['Commander les lampes', 5], ['Prendre les mesures', 0]] };
+    for (const [cat, tasks] of Object.entries(cats)) {
+      await a.getByRole('button', { name: '+ Nouvelle catégorie' }).click();
+      await a.getByLabel('Nom de la catégorie').fill(cat);
+      await a.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+      for (const [name, due] of tasks) {
+        await a.getByLabel('Ajouter à ' + cat).fill(name);
+        await a.getByLabel('Ajouter à ' + cat).press('Enter');
+        await a.locator('.task', { hasText: name }).waitFor();
+        if (due === null) continue;
+        await a.evaluate(() => document.activeElement && document.activeElement.blur());
+        await a.getByRole('button', { name: 'Ajouter : Tâche' }).waitFor();
+        await a.locator('.task .body', { hasText: name }).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await a.locator('.task .body', { hasText: name }).click();
+        await a.getByLabel('Date d’échéance').fill(day(due));
+        await a.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+        await a.locator('.task', { hasText: name }).locator('.meta span').first().waitFor();
+      }
+    }
+    // Ce qui est affiché, catégorie par catégorie.
+    const shownNow = () => a.evaluate(() => Object.fromEntries([...document.querySelectorAll('.section.rem[data-cat]')].filter((x) => x.dataset.cat)
+      .map((x) => [x.dataset.cat, [...x.querySelectorAll('.task .t')].map((t) => t.textContent)])));
+    const byHand = Object.fromEntries(Object.entries(cats).map(([c, l]) => [c, l.map(([n]) => n)]));
+    const byDue = { Travaux: ['Payer l’acompte', 'Appeler l’électricien', 'Poser le parquet', 'Choisir la peinture'], Achats: ['Prendre les mesures', 'Commander les lampes'] };
+    const same = async (want, why) => { assert.deepEqual(await shownNow(), want, why); assert.deepEqual(Object.keys(await shownNow()), Object.keys(want), why + ' (catégories)'); };
+    const order = a.getByRole('group', { name: 'Ordre dans chaque catégorie' });
+    await same(byHand, 'ordre à la main au départ');
+    await order.getByRole('button', { name: 'Échéance' }).click();
+    await same(byDue, 'la plus proche d’abord, sans date à la fin');
+    await shot(a, '15-echeance');
+    for (const [w, h, name] of [[820, 1180, 'ipad'], [1180, 820, 'ipad-paysage'], [1440, 900, 'pc']]) {
+      await a.setViewportSize({ width: w, height: h });
+      await order.getByRole('button', { name: 'Échéance' }).waitFor();
+      await same(byDue, name);
+      await shot(a, '15-echeance-' + name);
+    }
+    await a.setViewportSize({ width: 390, height: 844 });
+    // Réorganiser revient à l'ordre fait à la main, resté intact.
+    await a.getByRole('button', { name: 'Réorganiser' }).click();
+    await same(byHand, 'l’ordre à la main est retrouvé');
+    await a.getByRole('button', { name: 'Déplacer « Choisir la peinture »' }).waitFor();
+    await order.getByRole('button', { name: 'Échéance' }).click();
+    assert.equal(await a.locator('.grip').count(), 0, 'pas de poignée en tri par échéance');
+    await same(byDue, 'retour au tri par échéance');
+    // Le bloc n'existe que dans le tri par catégorie.
+    await a.getByRole('group', { name: 'Trier par' }).getByRole('button', { name: 'Date' }).click();
+    await order.waitFor({ state: 'detached' });
+    await a.getByRole('group', { name: 'Trier par' }).getByRole('button', { name: 'Catégorie' }).click();
+    await same(byDue, 'le choix est retenu');
+    await order.getByRole('button', { name: 'Mon ordre' }).click();
   }
 
   step('Thème sombre');
