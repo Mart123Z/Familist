@@ -184,6 +184,21 @@ try {
   const box = await a.locator('.wkr').last().boundingBox();
   assert.ok(box.y + box.height <= 844 - 70, 'dimanche visible sans défiler : ' + (box.y + box.height));
   await shot(a, '06-menus');
+  {
+    // Revenir aux semaines passées, plusieurs fois de suite.
+    const label = () => a.getByRole('button', { name: 'Revenir à cette semaine' }).textContent();
+    const now = await label();
+    await a.getByRole('button', { name: 'Semaine précédente' }).click();
+    const prev1 = await label();
+    await a.getByRole('button', { name: 'Semaine précédente' }).click();
+    const prev2 = await label();
+    await a.getByRole('button', { name: 'Semaine précédente' }).click();
+    const prev3 = await label();
+    console.log('   semaines :', now, '|', prev1, '|', prev2, '|', prev3);
+    assert.ok(new Set([now, prev1, prev2, prev3]).size === 4, 'chaque appui recule d’une semaine');
+    await a.getByRole('button', { name: 'Revenir à cette semaine' }).click();
+    assert.equal(await label(), now);
+  }
 
   step('Repas : un plat avec ses ingrédients, proposé en écrivant le menu');
   await a.getByRole('button', { name: /^Plats · / }).click();
@@ -746,6 +761,25 @@ try {
     await a.getByLabel('Fichier à importer').setInputFiles({ name: 'autre.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
     await a.getByText(/Fichier non reconnu/).waitFor();
     await a.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+    // Les menus de l'ancienne app sont parfois des listes (et parfois vides) : les semaines passées s'affichent quand même.
+    const ago = new Date(); ago.setDate(ago.getDate() - ((ago.getDay() + 6) % 7) - 14);
+    const day = (n) => { const d = new Date(ago); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    await load({ name: 'export_brut.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({
+      items: [], tasks: [], profiles: [],
+      menus: [{ id: day(0), m: ['Choucroute'], s: [] }, { id: day(1), m: [], s: ['Raviolis', 'Tiramisu'] }, { id: day(2), m: 'Poulet curry' }]
+    })) });
+    await a.getByRole('button', { name: /^Importer \d+ éléments/ }).click();
+    await a.getByRole('dialog').waitFor({ state: 'detached' });
+    await a.getByRole('navigation').getByRole('button', { name: 'Repas' }).click();
+    await a.getByRole('button', { name: 'Semaine précédente' }).click();
+    await a.getByRole('button', { name: 'Semaine précédente' }).click();
+    await a.locator('.wkc', { hasText: 'Choucroute' }).waitFor();
+    await a.locator('.wkc', { hasText: 'Tiramisu' }).waitFor();
+    await a.locator('.wkc', { hasText: 'Poulet curry' }).waitFor();
+    await a.getByRole('button', { name: 'Semaine précédente' }).click();
+    await a.getByRole('button', { name: 'Revenir à cette semaine' }).click();
+    await shot(a, '13b-anciens-menus');
+    await a.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
   }
 
   step('Taille de l’interface : gardée par compte et par appareil');

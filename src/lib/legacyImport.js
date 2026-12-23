@@ -85,8 +85,12 @@ export function planImport(old, state, people, me) {
   (old.menus || []).forEach((m) => {
     const cur = state.menus[m.id] || {};
     const patch = {};
-    if (m.m && !cur.m) patch.m = m.m;
-    if (m.s && !cur.s) patch.s = m.s;
+    // L'ancienne app range parfois un repas en liste : on garde la liste (ml, sl) et le texte joint (m, s).
+    for (const k of ['m', 's']) {
+      const l = (Array.isArray(m[k]) ? m[k] : [m[k]]).map((x) => (typeof x === 'string' ? x.trim() : '')).filter(Boolean);
+      const has = Array.isArray(cur[k]) ? cur[k].length : cur[k];
+      if (l.length && !has) { patch[k] = l.join(' · '); patch[k + 'l'] = l; }
+    }
     if (Object.keys(patch).length) plan.menus.push({ id: m.id, patch });
   });
 

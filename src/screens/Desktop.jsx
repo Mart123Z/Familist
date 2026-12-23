@@ -10,7 +10,7 @@ import { InstallBanner } from '../ui/InstallBanner.jsx';
 import { DriveBanner } from '../ui/Drive.jsx';
 import { DeskCtx, DeskHead } from '../ui/desk.jsx';
 import { Courses, norm } from './Courses.jsx';
-import { Menus } from './Menus.jsx';
+import { Menus, mealItems } from './Menus.jsx';
 import { Tasks } from './Tasks.jsx';
 import { Family } from './Family.jsx';
 import { Board } from './Board.jsx';
@@ -106,7 +106,7 @@ function SearchResults({ query, onTask, onMenus }) {
   const items = q ? s.items.filter((i) => norm(i.n).includes(q)).slice(0, 30) : [];
   const lists = getLists(s);
   const tasks = q ? allTasks(s).filter((t) => !t.archived && (norm(t.t).includes(q) || norm(t.cat).includes(q) || norm(t.note).includes(q))).slice(0, 30) : [];
-  const meals = q ? Object.entries(s.menus).flatMap(([d, m]) => ['m', 's'].filter((k) => m[k] && norm(m[k]).includes(q)).map((k) => ({ d, k, text: m[k] })))
+  const meals = q ? Object.entries(s.menus).flatMap(([d, m]) => ['m', 's'].map((k) => ({ d, k, text: mealItems(m, k).join(' · ') })).filter((x) => x.text && norm(x.text).includes(q)))
     .sort((a, b) => b.d.localeCompare(a.d)).slice(0, 20) : [];
   const total = items.length + tasks.length + meals.length;
 

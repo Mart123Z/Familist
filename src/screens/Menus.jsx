@@ -44,9 +44,12 @@ function People({ meal, members }) {
 
 /** Les plats d'un repas, dans l'ordre. Les repas écrits avant les listes n'ont qu'un texte : un seul plat. */
 export const mealItems = (doc, k) => {
-  const l = doc[k + 'l'];
-  return Array.isArray(l) && l.length ? l : doc[k] ? [doc[k]] : [];
+  const l = clean(doc[k + 'l']);
+  return l.length ? l : clean(doc[k]);
 };
+/** Texte ou liste (les menus importés de l'ancienne app sont parfois des listes) → liste de textes non vides. */
+const clean = (v) => (Array.isArray(v) ? v : v == null ? [] : [v])
+  .map((x) => (typeof x === 'string' ? x : x == null ? '' : String(x)).trim()).filter(Boolean);
 
 /** Photo principale du premier plat enregistré du repas qui en a une. */
 const photoOf = (dishes, items) => {
