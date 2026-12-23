@@ -297,7 +297,11 @@ nav.tabs button[aria-current='page'] { color: var(--accent); }
 .composer { display: flex; gap: 8px; }
 .composer input { flex: 1; border: 1.5px solid var(--border); border-radius: 22px; padding: 10px 14px; background: var(--card); min-width: 0; }
 .send { width: 44px; height: 44px; border-radius: 22px; border: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex: none; }
-.notein { border: 0; background: none; padding: 0; resize: none; min-height: 48px; outline: 0; color: var(--ink); line-height: 1.45; }
+/* La zone de note grandit avec son texte : une copie invisible du texte donne la hauteur, sans défilement interne. */
+.notegrow { display: grid; min-height: 120px; line-height: 1.45; }
+.notegrow::after { content: attr(data-text) ' '; visibility: hidden; pointer-events: none; }
+.notein, .notegrow::after { grid-area: 1 / 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.notein { display: block; width: 100%; border: 0; background: none; padding: 0; margin: 0; resize: none; overflow: hidden; outline: 0; color: var(--ink); line-height: inherit; }
 .viewer { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, 0.9); display: grid; place-items: center; padding: 20px; }
 .viewer img { max-width: 100%; max-height: calc(80vh / var(--ui)); border-radius: 12px; }
 .viewer .bar { position: absolute; bottom: calc(24px + var(--sa-bottom)); display: flex; gap: 12px; }

@@ -488,6 +488,19 @@ try {
   await a.getByRole('switch', { name: 'Partager avec la famille' }).click();
   await a.getByRole('button', { name: '+ Ajouter une étape' }).click();
   await a.getByLabel('Étape 1').fill('Retrouver la carte vitale');
+  // La zone de note grandit avec le texte : tout se voit, sans défilement interne.
+  {
+    const note = a.getByLabel('Notes', { exact: true });
+    const box = () => note.evaluate((el) => ({ h: el.clientHeight, full: el.scrollHeight }));
+    const empty = await box();
+    assert.ok(empty.h >= 100, 'zone de note vide trop petite : ' + empty.h);
+    await note.fill(Array.from({ length: 14 }, (_, i) => `Ligne ${i + 1} : apporter les papiers et demander le devis au secrétariat`).join('\n') + '\n' + 'x'.repeat(120) + '\n');
+    const long = await box();
+    assert.ok(long.h > empty.h && long.full <= long.h + 1, 'note coupée : ' + JSON.stringify(long));
+    await shot(a, '08b-note-longue');
+    await note.fill('Apporter la carte vitale');
+    assert.equal((await box()).h, empty.h, 'la zone de note doit revenir à sa taille');
+  }
   await shot(a, '08-fiche-tache');
   await a.getByRole('button', { name: 'Enregistrer' }).click();
   await a.getByText('Partagée avec la famille').waitFor();
