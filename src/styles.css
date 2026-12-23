@@ -868,3 +868,12 @@ body.sort-cats .section.rem > .card { display: none; }
 .wlist { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .wlist li::marker { color: var(--faint); font-weight: 600; }
 @media (max-width: 380px) { .mlrow { gap: 0; padding-left: 8px; } .iconbtn.sm { width: 34px; } }
+
+/* Repas : les semaines à la suite, une par écran, en faisant défiler de haut en bas */
+.wkpager { overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; border-radius: 18px; flex: none; }
+.wkpager::-webkit-scrollbar { display: none; }
+.wkpage { scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; padding-bottom: 10px; box-sizing: border-box; }
+.wkpage > .wkm { flex: 1; min-height: 0; }
+.wkpage .wkr { flex: 1 1 0; min-height: 44px; }
+.wkpage > .weekgrid { flex: 1; min-height: 0; grid-template-rows: auto 1fr 1fr; }
+.wkpage .wcell { min-height: 0; overflow: hidden; }

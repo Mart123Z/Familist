@@ -1,11 +1,12 @@
-import { useState } from 'preact/hooks';
+import { useState, useRef, useLayoutEffect } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
 import { setMeal, MAX_MEAL_DISHES } from '../lib/actions.js';
 import { ymd, addDays, weekStart, dayName, shortDate } from '../lib/util.js';
 import { Sheet, usePref, Avatar } from '../ui/common.jsx';
 import { Back, Next, Info, Up, Down } from '../ui/icons.jsx';
 import { Dishes, DishDetails, DishTags, findDish, searchDishes, hasInfo, dishMeta, slotTag, hasTag } from './Dishes.jsx';
-import { useDesktop, useWide, tapWord, DeskHead } from '../ui/desk.jsx';
+import { useDesktop, useWide, DeskHead } from '../ui/desk.jsx';
+import { rect, viewHeight, onZoom } from '../lib/size.js';
 
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const range = (a, b) => (a.getMonth() === b.getMonth()
@@ -96,36 +97,104 @@ export function Menus() {
   return <Week seg={seg} />;
 }
 
+/** Semaines chargées de part et d'autre, puis ajoutées par paquets en arrivant au bord. */
+const SPAN = 8;
+
 function Week({ seg }) {
   const s = useStore();
-  const [offset, setOffset] = useState(0);
   const [edit, setEdit] = useState(null);
+  const [lo, setLo] = useState(-SPAN); // première semaine affichée (0 = cette semaine)
+  const [hi, setHi] = useState(SPAN);
+  const [cur, setCur] = useState(0); // semaine à l'écran
+  const [h, setH] = useState(0); // hauteur d'une semaine = place libre sous l'en-tête
+  const pager = useRef(null);
+  const lock = useRef(0); // pendant un défilement lancé par les flèches, on garde la semaine visée
+  const shift = useRef(0); // semaines ajoutées en haut : à compenser dans le défilement
   const today = new Date();
-  const start = addDays(weekStart(today), offset * 7);
   const t0 = ymd(today);
-  const days = [...Array(7)].map((_, i) => {
-    const d = addDays(start, i);
-    const id = ymd(d);
-    const doc = s.menus[id] || {};
-    const m = mealItems(doc, 'm'), sl = mealItems(doc, 's');
-    return { d, id, doc, m: m.join(' · '), s: sl.join(' · '), L: { m, s: sl } };
-  });
   const label = { m: 'Midi', s: 'Soir' };
   const desk = useDesktop();
   const wide = useWide();
   const open = (x, k) => setEdit({ id: x.id, k, l: x.L[k], meal: mealOf(x.doc, k), title: `${label[k]} · ${dayName(x.d)} ${shortDate(x.d)}` });
   const say = (x, k) => `${label[k]} ${dayName(x.d)} ${shortDate(x.d)} : ${x[k] || 'vide'}${peopleText(mealOf(x.doc, k), s.members)}`;
+  const startOf = (o) => addDays(weekStart(today), o * 7);
+
+  // Le tableau prend toute la hauteur libre de l'écran, jusqu'aux onglets du bas.
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = pager.current;
+      // Pendant la saisie, le clavier cache les onglets : on attend la fin de la saisie pour mesurer.
+      if (!el || document.body.classList.contains('typing')) return;
+      const nav = document.querySelector('nav.tabs');
+      const navTop = nav && nav.offsetParent ? rect(nav).top : viewHeight();
+      // Position dans la page, même si elle a défilé.
+      let sc = el.parentElement;
+      while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+      const scrolled = sc && sc !== document.body ? sc.scrollTop : 0;
+      const free = Math.floor(Math.min(viewHeight(), navTop) - rect(el).top - scrolled - 12);
+      setH(Math.max(desk ? 360 : 420, free));
+    };
+    fit();
+    addEventListener('resize', fit);
+    const off = onZoom(() => requestAnimationFrame(fit));
+    // Un bandeau qui apparaît au-dessus (installation, Google Drive…) pousse le tableau : on recalcule.
+    const box = pager.current && pager.current.parentElement;
+    const ro = typeof ResizeObserver !== 'undefined' && new ResizeObserver(() => fit());
+    const watch = () => { if (ro && box) { ro.disconnect(); for (const el of box.children) if (el !== pager.current) ro.observe(el); } };
+    const mo = box && new MutationObserver(() => { watch(); fit(); });
+    if (mo) mo.observe(box, { childList: true });
+    const typing = new MutationObserver(() => fit());
+    typing.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    watch();
+    return () => { removeEventListener('resize', fit); off(); ro && ro.disconnect(); mo && mo.disconnect(); typing.disconnect(); };
+  }, [desk, wide]);
+  // À l'ouverture et quand la hauteur change : on se place sur la semaine affichée.
+  useLayoutEffect(() => {
+    if (pager.current && h) pager.current.scrollTop = (cur - lo) * h;
+  }, [h]);
+  // Des semaines ajoutées au-dessus poussent le contenu : on garde la même semaine à l'écran.
+  useLayoutEffect(() => {
+    if (shift.current && pager.current) { pager.current.scrollTop += shift.current * h; shift.current = 0; }
+  }, [lo]);
+
+  const grow = (o) => {
+    if (o - lo < 3) { shift.current += SPAN; setLo(lo - SPAN); }
+    if (hi - o < 3) setHi(hi + SPAN);
+  };
+  const onScroll = () => {
+    const el = pager.current;
+    if (!el || !h || Date.now() < lock.current) return;
+    const o = lo + Math.round(el.scrollTop / h);
+    if (o !== cur) setCur(o);
+    grow(o);
+  };
+  const go = (o) => {
+    const el = pager.current;
+    setCur(o);
+    lock.current = Date.now() + 900;
+    if (el && h) el.scrollTo({ top: (o - lo) * h, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    setTimeout(() => grow(o), 950);
+  };
+  const start = startOf(cur);
   const weekNav = (
     <div class={desk ? 'weeknav desk' : 'weeknav'}>
-      <button type="button" class="iconbtn" aria-label="Semaine précédente" onClick={() => setOffset(offset - 1)}><Back /></button>
-      <button type="button" style="border:0;background:none;font-weight:700;padding:8px" onClick={() => setOffset(0)} aria-label="Revenir à cette semaine">{range(start, addDays(start, 6))}</button>
-      <button type="button" class="iconbtn" aria-label="Semaine suivante" onClick={() => setOffset(offset + 1)}><Next /></button>
+      <button type="button" class="iconbtn" aria-label="Semaine précédente" onClick={() => go(cur - 1)}><Back /></button>
+      <button type="button" style="border:0;background:none;font-weight:700;padding:8px" onClick={() => go(0)} aria-label="Revenir à cette semaine">{range(start, addDays(start, 6))}</button>
+      <button type="button" class="iconbtn" aria-label="Semaine suivante" onClick={() => go(cur + 1)}><Next /></button>
     </div>
   );
 
-  // Toute la semaine sur un seul écran (téléphone, iPad en portrait) : une ligne par jour, midi et soir côte à côte.
-  const rows = (
-    <div class="wkm" role="grid" aria-label="Menus de la semaine">
+  const daysOf = (o) => [...Array(7)].map((_, i) => {
+    const d = addDays(startOf(o), i);
+    const id = ymd(d);
+    const doc = s.menus[id] || {};
+    const m = mealItems(doc, 'm'), sl = mealItems(doc, 's');
+    return { d, id, doc, m: m.join(' · '), s: sl.join(' · '), L: { m, s: sl } };
+  });
+
+  // Une semaine sur un écran (téléphone, iPad en portrait) : une ligne par jour, midi et soir côte à côte.
+  const rows = (days, o) => (
+    <div class="wkm" role="grid" aria-label={'Menus de la ' + range(startOf(o), addDays(startOf(o), 6)).toLowerCase()}>
       <div class="wkh" role="row"><span /><span>Midi</span><span>Soir</span></div>
       {days.map((x) => (
         <div class={'wkr' + (x.id === t0 ? ' today' : '')} role="row" key={x.id}>
@@ -144,47 +213,52 @@ function Week({ seg }) {
       ))}
     </div>
   );
+  // Sur un grand écran : les 7 jours en colonnes, midi et soir en lignes.
+  const grid = (days, o) => (
+    <div class="weekgrid" role="grid" aria-label={'Menus de la ' + range(startOf(o), addDays(startOf(o), 6)).toLowerCase()}>
+      <span />
+      {days.map((x) => (
+        <div key={x.id} class="wd"><b>{dayName(x.d)}</b><div class={x.id === t0 ? 'today' : ''}>{x.id === t0 ? 'Aujourd’hui' : shortDate(x.d)}</div></div>
+      ))}
+      {['m', 's'].map((k) => [
+        <span class="wl" key={'l' + k}>{label[k]}</span>,
+        ...days.map((x) => (
+          <button type="button" key={k + x.id} class={'wcell' + (x.id === t0 ? ' today' : '') + (x[k] ? '' : ' none')}
+            aria-label={say(x, k)} onClick={() => open(x, k)}>
+            {photoOf(s.dishes, x.L[k]) && <img class="wphoto" src={photoOf(s.dishes, x.L[k])} alt="" />}
+            {x.L[k].length > 1 ? (
+              <ol class="wlist">{x.L[k].map((t, i) => <li key={i}>{t}</li>)}</ol>
+            ) : <span>{x[k] || '+ Ajouter'}</span>}
+            <People meal={mealOf(x.doc, k)} members={s.members} />
+          </button>
+        ))
+      ])}
+    </div>
+  );
 
-  if (desk) {
-    return (
-      <>
-        <DeskHead title="Repas" sub="La semaine en un coup d’œil" />
-        {seg}
-        {weekNav}
-        {wide ? <div class="weekgrid" role="grid" aria-label="Menus de la semaine">
-          <span />
-          {days.map((x) => (
-            <div key={x.id} class="wd"><b>{dayName(x.d)}</b><div class={x.id === t0 ? 'today' : ''}>{x.id === t0 ? 'Aujourd’hui' : shortDate(x.d)}</div></div>
-          ))}
-          {['m', 's'].map((k) => [
-            <span class="wl" key={'l' + k}>{label[k]}</span>,
-            ...days.map((x) => (
-              <button type="button" key={k + x.id} class={'wcell' + (x.id === t0 ? ' today' : '') + (x[k] ? '' : ' none')}
-                aria-label={say(x, k)} onClick={() => open(x, k)}>
-                {photoOf(s.dishes, x.L[k]) && <img class="wphoto" src={photoOf(s.dishes, x.L[k])} alt="" />}
-                {x.L[k].length > 1 ? (
-                  <ol class="wlist">{x.L[k].map((t, i) => <li key={i}>{t}</li>)}</ol>
-                ) : <span>{x[k] || '+ Ajouter'}</span>}
-                <People meal={mealOf(x.doc, k)} members={s.members} />
-              </button>
-            ))
-          ])}
-        </div> : rows}
-        <p class="note" style="margin:0">{tapWord()} une case pour écrire le repas.</p>
-        {edit && <MenuSheet edit={edit} onClose={() => setEdit(null)} />}
-      </>
+  // Les semaines à la suite : on fait défiler vers le haut pour la semaine d'avant, vers le bas pour la suivante.
+  const weeks = [];
+  for (let o = lo; o <= hi; o++) {
+    const near = Math.abs(o - cur) <= 2; // les semaines lointaines restent vides tant qu'on n'y arrive pas
+    weeks.push(
+      <section class={'wkpage' + (o === cur ? ' cur' : '')} key={o} style={{ height: h + 'px' }}
+        data-week={o}>
+        {near && (wide ? grid(daysOf(o), o) : rows(daysOf(o), o))}
+      </section>
     );
   }
+  const pages = (
+    <div class={'wkpager' + (wide ? ' wide' : '')} ref={pager} onScroll={onScroll} style={{ height: h + 'px' }}>
+      {weeks}
+    </div>
+  );
 
   return (
     <>
-      <div class="head"><h1 class="title">Repas</h1>{seg}</div>
-      <div class="weeknav">
-        <button type="button" class="iconbtn" aria-label="Semaine précédente" onClick={() => setOffset(offset - 1)}><Back /></button>
-        <button type="button" style="border:0;background:none;font-weight:700;padding:8px" onClick={() => setOffset(0)} aria-label="Revenir à cette semaine">{range(start, addDays(start, 6))}</button>
-        <button type="button" class="iconbtn" aria-label="Semaine suivante" onClick={() => setOffset(offset + 1)}><Next /></button>
-      </div>
-      {rows}
+      {desk ? <><DeskHead title="Repas" sub="Faites défiler pour passer d’une semaine à l’autre" />{seg}</>
+        : <div class="head"><h1 class="title">Repas</h1>{seg}</div>}
+      {weekNav}
+      {pages}
       {edit && <MenuSheet edit={edit} onClose={() => setEdit(null)} />}
     </>
   );
