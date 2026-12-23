@@ -748,6 +748,88 @@ try {
     await a.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
   }
 
+  step('Taille de l’interface : gardée par compte et par appareil');
+  {
+    const size = (p) => p.evaluate(() => getComputedStyle(document.documentElement).zoom);
+    const go = (name) => a.getByRole('navigation').getByRole('button', { name }).click();
+    for (const [name, z] of [['Très petite', '0.75'], ['Petite', '0.87'], ['Très grande', '1.25']]) {
+      await a.getByLabel('Taille de l’interface').selectOption({ label: name });
+      await a.waitForFunction((v) => getComputedStyle(document.documentElement).zoom === v, z);
+      // La page garde la hauteur et la largeur de l'écran.
+      const nav = await a.locator('nav.tabs').boundingBox();
+      assert.ok(Math.abs(nav.y + nav.height - 844) < 2, `${name} : barre du bas en bas de l’écran (${nav.y + nav.height})`);
+      for (const tab of ['Courses', 'Repas', 'Tâches', 'Tableau', 'Famille']) {
+        await go(tab);
+        const over = await a.evaluate(() => { const m = document.querySelector('main.scroll'); return m.scrollWidth - m.clientWidth; });
+        assert.ok(over <= 1, `${name}, ${tab} : rien ne dépasse en largeur (${over})`);
+        await shot(a, `14-taille-${z}-${tab}`);
+      }
+      // Glisser une ligne : la copie flottante reste sous le doigt et la ligne se pose au bon endroit.
+      await go('Courses');
+      await a.getByRole('button', { name: 'Catalogue' }).click();
+      await a.getByRole('button', { name: 'Réorganiser' }).click();
+      const names = () => a.locator('.catrow .name').allTextContents();
+      const was = await names();
+      const row = await a.locator('.catrow').first().boundingBox();
+      const grip = a.getByRole('button', { name: 'Déplacer ' + was[0], exact: true });
+      const g = await grip.boundingBox();
+      await a.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+      await a.mouse.down();
+      await a.mouse.move(g.x + g.width / 2, g.y + g.height / 2 + row.height * 1.1, { steps: 8 });
+      const ghost = await a.locator('.sortghost').boundingBox();
+      const moved = ghost.y + ghost.height / 2 - (row.y + row.height / 2);
+      assert.ok(Math.abs(moved - row.height * 1.1) < 3, `${name} : la ligne suit le doigt (${moved} au lieu de ${row.height * 1.1})`);
+      await shot(a, `14-taille-${z}-glisser`);
+      await a.mouse.up();
+      await a.waitForFunction((n) => document.querySelectorAll('.catrow .name')[1].textContent === n, was[0]);
+      await a.getByRole('button', { name: 'Terminé' }).click();
+      // Dessiner sur le tableau : le trait passe sous la souris.
+      await go('Tableau');
+      const strokes = await a.locator('.binks path').count();
+      await a.getByRole('button', { name: 'Stylo' }).click();
+      await a.locator('main.scroll').evaluate((m) => { m.scrollTop = m.scrollHeight; }); // tableau au-dessus de la barre du bas
+      const v = await a.locator('.bview').boundingBox();
+      const [x, y] = [v.x + v.width * 0.6, v.y + v.height * 0.6];
+      await a.mouse.move(x, y);
+      await a.mouse.down();
+      await a.mouse.move(x + 60, y + 40, { steps: 6 });
+      await a.mouse.up();
+      await a.waitForFunction((n) => document.querySelectorAll('.binks path').length > n, strokes);
+      const after = await a.locator('.bview').boundingBox(); // la barre d'outils peut grandir après le premier trait
+      const d = await a.evaluate(([px, py]) => {
+        const p = [...document.querySelectorAll('.binks path')].map((q) => q.getBoundingClientRect());
+        return Math.min(...p.map((r) => Math.hypot(r.left + r.width / 2 - px, r.top + r.height / 2 - py)));
+      }, [x + 30, y + 20 + after.y - v.y]); // milieu du trait
+      assert.ok(d < 2, `${name} : le trait est sous la souris (écart ${d})`);
+      await go('Famille');
+    }
+    // Le choix survit au rechargement, et l'autre personne garde sa taille.
+    await a.reload();
+    await a.getByLabel('Taille de l’interface').waitFor();
+    assert.equal(await size(a), '1.25');
+    assert.equal(await size(b), '1');
+    // Le même compte sur un autre appareil garde la taille normale.
+    const c = await person();
+    await c.getByLabel('E-mail').fill(`alice${stamp}@exemple.fr`);
+    await c.getByLabel('Mot de passe').fill('motdepasse');
+    await c.locator('button.btn', { hasText: 'Se connecter' }).click();
+    await c.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
+    assert.equal(await c.getByLabel('Taille de l’interface').inputValue(), 'm');
+    assert.equal(await size(c), '1');
+    await c.context().close();
+    // Un autre compte sur le même appareil n'hérite pas du choix.
+    await a.getByRole('button', { name: 'Se déconnecter' }).click();
+    await a.getByLabel('E-mail').waitFor();
+    assert.equal(await size(a), '1');
+    await a.getByLabel('E-mail').fill(`alice${stamp}@exemple.fr`);
+    await a.getByLabel('Mot de passe').fill('motdepasse');
+    await a.locator('button.btn', { hasText: 'Se connecter' }).click();
+    await a.getByLabel('Taille de l’interface').waitFor();
+    assert.equal(await size(a), '1.25');
+    await a.getByLabel('Taille de l’interface').selectOption({ label: 'Normale' });
+    await a.waitForFunction(() => getComputedStyle(document.documentElement).zoom === '1');
+  }
+
   step('Thème sombre');
   await a.getByLabel('Thème').selectOption('dark');
   await a.waitForFunction(() => document.documentElement.dataset.theme === 'dark');

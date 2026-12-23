@@ -1,4 +1,5 @@
 import { haptic } from '../lib/haptic.js';
+import { point, rect, viewHeight } from '../lib/size.js';
 
 // Glisser-déposer au doigt ou à la souris, avec une poignée (≡).
 // Les lignes d'un même groupe portent data-sortrow="<groupe>" ; la poignée appelle startSort.
@@ -26,22 +27,22 @@ export function startSort(e, group, onDrop, collapse) {
   if (!row) return;
   const sc = scroller(row);
   if (collapse) {
-    const before = row.getBoundingClientRect().top;
+    const before = rect(row).top;
     document.body.classList.add(collapse);
-    sc.scrollTop += row.getBoundingClientRect().top - before;
+    sc.scrollTop += rect(row).top - before;
   }
   const rows = [...document.querySelectorAll(`[data-sortrow="${CSS.escape(group)}"]`)];
   const from = rows.indexOf(row);
   const s0 = sc.scrollTop;
-  const rects = rows.map((r) => { const b = r.getBoundingClientRect(); return { top: b.top + s0, h: b.height }; });
+  const rects = rows.map((r) => { const b = rect(r); return { top: b.top + s0, h: b.height }; });
   const h = rects[from].h;
-  const startY = e.clientY + s0;
-  let y = e.clientY;
+  const startY = point(e).y + s0;
+  let y = point(e).y;
   let target = from;
   let raf = 0;
 
   // Copie flottante au-dessus de tout (la carte d'origine coupe ce qui dépasse) ; la ligne reste en place, estompée.
-  const box = row.getBoundingClientRect();
+  const box = rect(row);
   const ghost = row.cloneNode(true);
   ghost.removeAttribute('data-sortrow');
   ghost.classList.add('sortghost');
@@ -50,7 +51,7 @@ export function startSort(e, group, onDrop, collapse) {
   const line = document.createElement('div');
   line.className = 'sortline';
   document.body.appendChild(line);
-  const y0 = e.clientY;
+  const y0 = point(e).y;
   row.classList.add('dragging');
   document.body.classList.add('sorting');
   haptic(15); // on « attrape » la ligne
@@ -71,14 +72,14 @@ export function startSort(e, group, onDrop, collapse) {
     // Trait bleu à l'endroit où la ligne va être posée.
     if (t === from) line.style.display = 'none';
     else {
-      const rb = rows[t].getBoundingClientRect();
+      const rb = rect(rows[t]);
       Object.assign(line.style, { display: 'block', left: rb.left + 'px', width: rb.width + 'px', top: (t > from ? rb.bottom : rb.top) - 2 + 'px' });
     }
   };
   // Défilement automatique près des bords.
   const tick = () => {
     const b = sc === document.scrollingElement || sc === document.documentElement
-      ? { top: 0, bottom: window.innerHeight } : sc.getBoundingClientRect();
+      ? { top: 0, bottom: viewHeight() } : rect(sc);
     const m = 70;
     let v = 0;
     if (y < b.top + m) v = -Math.ceil((b.top + m - y) / 6);
@@ -86,7 +87,7 @@ export function startSort(e, group, onDrop, collapse) {
     if (v) { sc.scrollTop += v; update(); }
     raf = requestAnimationFrame(tick);
   };
-  const move = (ev) => { y = ev.clientY; update(); };
+  const move = (ev) => { y = point(ev).y; update(); };
   const end = () => {
     cancelAnimationFrame(raf);
     handle.removeEventListener('pointermove', move);
