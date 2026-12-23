@@ -185,7 +185,7 @@ try {
   await a.getByRole('button', { name: 'Enregistrer' }).click();
   await a.locator('.wkr.today', { hasText: 'Soupe de potiron' }).waitFor();
   // Toute la semaine tient sur l'écran du téléphone.
-  const box = await a.locator('.wkr').last().boundingBox();
+  const box = await a.locator('.wkpage.cur .wkr').last().boundingBox();
   assert.ok(box.y + box.height <= 844 - 70, 'dimanche visible sans défiler : ' + (box.y + box.height));
   await shot(a, '06-menus');
   {
@@ -202,6 +202,21 @@ try {
     assert.ok(new Set([now, prev1, prev2, prev3]).size === 4, 'chaque appui recule d’une semaine');
     await a.getByRole('button', { name: 'Revenir à cette semaine' }).click();
     assert.equal(await label(), now);
+    // Faire défiler le tableau vers le bas : semaine suivante ; vers le haut : semaine d'avant.
+    await a.waitForTimeout(1000);
+    const pager = a.locator('.wkpager');
+    const next = await (async () => { await pager.evaluate((el) => el.scrollBy(0, el.clientHeight)); await a.waitForFunction((n) => document.querySelector('[aria-label="Revenir à cette semaine"]').textContent !== n, now); return label(); })();
+    assert.notEqual(next, now);
+    // Une semaine à la fois : chaque geste s'arrête sur la semaine voisine.
+    await pager.evaluate((el) => el.scrollBy(0, -el.clientHeight));
+    await a.waitForFunction((n) => document.querySelector('[aria-label="Revenir à cette semaine"]').textContent === n, now);
+    await pager.evaluate((el) => el.scrollBy(0, -el.clientHeight));
+    await a.waitForFunction((n) => document.querySelector('[aria-label="Revenir à cette semaine"]').textContent === n, prev1);
+    // Le tableau prend toute la hauteur jusqu'aux onglets, sans faire défiler la page.
+    const pb = await pager.boundingBox(), nb = await a.locator('nav.tabs').boundingBox();
+    assert.ok(pb.y + pb.height <= nb.y && nb.y - (pb.y + pb.height) < 30, `tableau jusqu'aux onglets : ${pb.y + pb.height} / ${nb.y}`);
+    await a.getByRole('button', { name: 'Revenir à cette semaine' }).click();
+    await a.waitForTimeout(1000);
   }
 
   step('Repas : un plat avec ses ingrédients, proposé en écrivant le menu');
@@ -223,7 +238,7 @@ try {
   await a.locator('.dishrow', { hasText: 'Lasagnes de Mamie' }).locator('.dishthumb').waitFor();
   await shot(a, '06b-plats');
   await a.getByRole('button', { name: 'Semaine', exact: true }).click();
-  await a.locator('.wkr').first().locator('.wkc').first().click();
+  await a.locator('.wkpage.cur .wkr').first().locator('.wkc').first().click();
   await a.getByLabel('Au menu').fill('lasa');
   await a.locator('.sugg', { hasText: 'Lasagnes de Mamie' }).waitFor();
   await shot(a, '06c-recherche');
@@ -248,7 +263,7 @@ try {
   assert.equal(await a.locator('.wkr', { hasText: 'Lasagnes de Mamie' }).locator('.ppln').textContent(), '2');
   await a.getByRole('button', { name: /Lasagnes de Mamie, cuisine : Alice, 2 personnes/ }).waitFor();
   {
-    const box = await a.locator('.wkr').last().boundingBox();
+    const box = await a.locator('.wkpage.cur .wkr').last().boundingBox();
     assert.ok(box.y + box.height <= 844 - 70, 'dimanche toujours visible sans défiler : ' + (box.y + box.height));
   }
   await shot(a, '06e-semaine');
@@ -276,7 +291,8 @@ try {
     assert.deepEqual(await cell.locator('.wki').allTextContents(), ['Taboulé', '+2 autres']);
     await a.getByRole('button', { name: /Taboulé · Tarte aux pommes · Lasagnes de Mamie/ }).waitFor();
     await cell.locator('.wkphoto').waitFor(); // la photo des lasagnes, même en 3e position
-    const box = await a.locator('.wkr').last().boundingBox();
+    await shot(a, '06e2b-semaine');
+    const box = await a.locator('.wkpage.cur .wkr').last().boundingBox();
     assert.ok(box.y + box.height <= 844 - 70, 'dimanche toujours visible : ' + (box.y + box.height));
   }
   await a.locator('.wkc', { hasText: 'Taboulé' }).click();
@@ -361,7 +377,7 @@ try {
   assert.equal(await bar.getByRole('button', { name: 'Apéritif' }).count(), 0);
   assert.equal(await a.locator('.dishrow', { hasText: 'Gratin dauphinois' }).locator('.dtag', { hasText: 'Apéritif' }).count(), 0);
   await a.getByRole('button', { name: 'Semaine', exact: true }).click();
-  await a.locator('.wkr .wkc:nth-child(3).none').first().click();
+  await a.locator('.wkpage.cur .wkr .wkc:nth-child(3).none').first().click();
   await a.getByText('Idées pour un soir').waitFor();
   await a.locator('.sugg', { hasText: 'Gratin dauphinois' }).waitFor();
   await shot(a, '06h-idees-soir');
