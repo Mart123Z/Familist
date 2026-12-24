@@ -766,7 +766,7 @@ body.sort-cats .section.rem > .card { display: none; }
   .deskshell { grid-template-columns: calc(84px + var(--sa-left)) minmax(0, 1fr); }
   .sidebar { padding: calc(18px + var(--sa-top)) 8px calc(16px + var(--sa-bottom)) calc(8px + var(--sa-left)); gap: 20px; align-items: stretch; }
   .sidebar .brand { justify-content: center; padding: 0; }
-  .sidebar .brand > span:last-child, .sidefoot .tip, .me b { display: none !important; }
+  .sidebar .brandname, .sidefoot .tip, .me b { display: none !important; }
   .sidenav { gap: 6px; }
   .sidenav button { position: relative; flex-direction: column; justify-content: center; gap: 4px; padding: 9px 2px; min-height: 56px; font-size: 12px; text-align: center; }
   .sidenav button > span:not(.cnt) { flex: none !important; }
@@ -877,3 +877,37 @@ body.sort-cats .section.rem > .card { display: none; }
 .wkpage .wkr { flex: 1 1 0; min-height: 44px; }
 .wkpage > .weekgrid { flex: 1; min-height: 0; grid-template-rows: auto 1fr 1fr; }
 .wkpage .wcell { min-height: 0; overflow: hidden; }
+
+/* ---------- Replier : catégories de tâches (comme les magasins et rayons des Courses) ---------- */
+.cattog { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; border: 0; background: none; padding: 4px 0; text-align: left; color: inherit; font: inherit; letter-spacing: inherit; }
+.cattog > span:not(.n) { min-width: 0; overflow-wrap: anywhere; }
+.cattog .raychev { align-self: center; margin: 0 -2px 0 -4px; }
+.cattog.shut .raychev { transform: rotate(-90deg); }
+
+/* ---------- Replier : les deux barres de gauche (ordinateur) ---------- */
+.foldbtn { display: none; flex: none; width: 34px; height: 34px; border: 1px solid var(--border); border-radius: 10px; background: none; color: var(--muted); padding: 0; place-items: center; }
+.foldbtn:hover { background: var(--soft); color: var(--ink); }
+/* Menu : absent sur les écrans qui ont déjà le rail d'icônes (seuils de la section Tablette). */
+@media (min-width: 1401px), (min-width: 1200px) and (pointer: fine), (min-width: 1200px) and (pointer: none) {
+  .foldbtn.nav { display: grid; margin-left: auto; }
+  .deskshell.navshut { grid-template-columns: 84px minmax(0, 1fr); --navfree: 164px; }
+  .navshut .sidebar { padding: 24px 8px 16px; }
+  .navshut .brand { flex-direction: column; gap: 14px; padding: 0; }
+  .navshut .foldbtn.nav { margin: 0; }
+  .navshut .brandname, .navshut .tip, .navshut .me b { display: none !important; }
+  .navshut .sidenav button { position: relative; flex-direction: column; justify-content: center; gap: 4px; padding: 9px 2px; min-height: 56px; font-size: 12px; text-align: center; }
+  .navshut .sidenav button > span:not(.cnt) { flex: none !important; }
+  .navshut .sidenav .cnt, .navshut .sidenav button[aria-current='page'] .cnt { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-size: 11px; line-height: 18px; }
+  .navshut .me { flex-direction: column; gap: 6px; padding: 6px 0; }
+  .navshut .me > span:last-child { flex: none !important; }
+  .navshut .me .sync { font-size: 0; gap: 0; }
+  /* La place libérée va à la fiche de la tâche ; la liste garde de quoi se lire. */
+  .navshut .three { grid-template-columns: 220px minmax(340px, 1fr) minmax(400px, calc(400px + var(--navfree))); }
+}
+/* Listes et tri : absent quand les listes sont sur une ligne au-dessus des tâches. */
+@media (min-width: 1300px), (min-width: 1200px) and (pointer: fine), (min-width: 1200px) and (pointer: none) {
+  .titlefold { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 220px; }
+  .foldbtn.lists { display: grid; }
+  .deskmain .three.sideshut { grid-template-columns: minmax(400px, 1fr) minmax(400px, calc(640px + var(--navfree, 0px))); }
+  .sideshut > .side3 { display: none; }
+}

@@ -8,7 +8,7 @@ import { usePref, Toast, Avatar, SyncStatus, Name } from '../ui/common.jsx';
 import { Tab, Logo } from '../ui/icons.jsx';
 import { InstallBanner } from '../ui/InstallBanner.jsx';
 import { DriveBanner } from '../ui/Drive.jsx';
-import { DeskCtx, DeskHead } from '../ui/desk.jsx';
+import { DeskCtx, DeskHead, FoldBtn } from '../ui/desk.jsx';
 import { Courses, norm } from './Courses.jsx';
 import { Menus, mealItems } from './Menus.jsx';
 import { Tasks } from './Tasks.jsx';
@@ -21,6 +21,7 @@ const typing = (el) => el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el
 export function DesktopMain({ onJoin }) {
   const s = useStore();
   const [tab, setTab] = usePref('tab', 'courses');
+  const [navShut, setNavShut] = usePref('nav-shut', false); // menu replié : icônes seules
   const [query, setQuery] = useState('');
   const [focus, setFocus] = useState(null);
   const fab = useRef(null);
@@ -60,9 +61,11 @@ export function DesktopMain({ onJoin }) {
 
   return (
     <DeskCtx.Provider value={{ query, setQuery, newLabel, onNew }}>
-      <div class="deskshell">
+      <div class={'deskshell' + (navShut ? ' navshut' : '')}>
         <aside class="sidebar">
-          <div class="brand"><span class="logo xs" aria-hidden="true"><Logo size={22} /></span><span>Familist</span></div>
+          <div class="brand"><span class="logo xs" aria-hidden="true"><Logo size={22} /></span><span class="brandname">Familist</span>
+            <FoldBtn kind="nav" what="le menu" shut={navShut} onClick={() => setNavShut(!navShut)} />
+          </div>
           <nav class="sidenav" aria-label="Sections">
             {TABS.map(([k, l]) => (
               <button type="button" key={k} aria-current={tab === k && !query ? 'page' : undefined} onClick={() => go(k)}>
