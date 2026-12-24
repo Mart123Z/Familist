@@ -2,7 +2,7 @@
 import { createContext } from 'preact';
 import { useContext, useEffect, useState } from 'preact/hooks';
 import { onZoom, scaleQuery } from '../lib/size.js';
-import { Plus, Search } from './icons.jsx';
+import { Back, Next, Plus, Search } from './icons.jsx';
 
 // Ordinateur et iPad (portrait compris). Un téléphone couché est large mais peu haut : il garde la version téléphone.
 // Les mêmes seuils sont dans styles.css.
@@ -44,13 +44,23 @@ export const tapWord = () => (typeof matchMedia !== 'undefined' && matchMedia('(
 /** Donne aux écrans la recherche globale et le bouton « Nouveau » de l'en-tête. */
 export const DeskCtx = createContext(null);
 
-/** En-tête d'un écran sur ordinateur : titre à gauche, recherche et boutons à droite. */
-export function DeskHead({ title, sub, actions }) {
+/** Bouton « < » qui replie une barre de gauche, « > » qui la rouvre (caché sur iPad, où les barres sont déjà resserrées). */
+export function FoldBtn({ shut, what, kind, onClick }) {
+  const label = (shut ? 'Déplier ' : 'Replier ') + what;
+  return (
+    <button type="button" class={'foldbtn ' + kind} aria-expanded={shut ? 'false' : 'true'} aria-label={label} title={label} onClick={onClick}>
+      {shut ? <Next size={18} /> : <Back size={18} />}
+    </button>
+  );
+}
+
+/** En-tête d'un écran sur ordinateur : titre à gauche (avec `fold`, le bouton qui replie la colonne dessous), recherche et boutons à droite. */
+export function DeskHead({ title, sub, actions, fold }) {
   const ctx = useContext(DeskCtx) || { query: '', setQuery() {} };
   return (
     <header class="deskhead">
       <div style="min-width:0">
-        <h1 class="title">{title}</h1>
+        {fold ? <div class="titlefold"><h1 class="title">{title}</h1>{fold}</div> : <h1 class="title">{title}</h1>}
         {sub && <div class="sub">{sub}</div>}
       </div>
       <div class="deskactions">

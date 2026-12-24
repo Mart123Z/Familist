@@ -5,10 +5,10 @@ import { startSort, moved } from '../ui/dragsort.js';
 import { getLists, listTitle, tasksOf, isDefaultList, canEdit, listColor, LIST_COLORS } from '../lib/lists.js';
 import { dueInfo, plural } from '../lib/util.js';
 import { CheckBtn, Avatar, usePref, Prompt, Confirm, Sheet, toast } from '../ui/common.jsx';
-import { Lock, Grip } from '../ui/icons.jsx';
+import { Lock, Grip, Down } from '../ui/icons.jsx';
 import { TaskSheet } from './TaskSheet.jsx';
 import { SwipeRow } from '../ui/swipe.jsx';
-import { useDesktop, useWide, tapWord, DeskHead } from '../ui/desk.jsx';
+import { useDesktop, useWide, tapWord, DeskHead, FoldBtn } from '../ui/desk.jsx';
 
 export function Tasks({ fabRef, focus, onFocused }) {
   const s = useStore();
@@ -17,6 +17,9 @@ export function Tasks({ fabRef, focus, onFocused }) {
   const [sort, setSort] = usePref('tasks-order', 'cat');
   const [inCat, setInCat] = usePref('tasks-incat', 'man'); // dans une catégorie : 'man' (ordre à la main) ou 'due' (échéance)
   const [showDone, setShowDone] = usePref('tasks-showdone', true);
+  const [sideShut, setSideShut] = usePref('tasks-side-shut', false); // colonne des listes repliée (ordinateur)
+  // Catégories repliées (« liste|catégorie »), retenues sur l'appareil, comme les rayons des Courses.
+  const [folded, setFolded] = usePref('tasks-folded', []);
   const [extraCats, setExtraCats] = useState([]);
   const [catEdit, setCatEdit] = useState(null); // catégorie dont on ouvre le menu
   const [catRen, setCatRen] = useState(null);
@@ -57,6 +60,8 @@ export function Tasks({ fabRef, focus, onFocused }) {
   const perso = !list.family;
   const sortKey = perso && sort === 'who' ? 'due' : sort;
   const catDue = sortKey === 'cat' && inCat === 'due';
+  const foldKey = (c) => list.id + '|' + c;
+  const fold = (k) => setFolded(folded.includes(k) ? folded.filter((x) => x !== k) : [...folded, k]);
   const arrange = arr && sortKey === 'cat' && !catDue;
 
   // « + » : saisie rapide, comme « Nouveau rappel » dans Rappels.
@@ -268,23 +273,32 @@ export function Tasks({ fabRef, focus, onFocused }) {
             )}
             {desk && active.length > 0 && inCatRow}
             {!desk && arrange && <div class="small muted" style="margin:-6px 2px">Faites glisser avec la poignée ≡ à gauche.</div>}
-            {groups.filter((g) => g.name || sortKey === 'cat').map((g) => (
+            {groups.filter((g) => g.name || sortKey === 'cat').map((g) => {
+              const shut = sortKey === 'cat' && !!g.name && folded.includes(foldKey(g.name));
+              return (
               <section class="section rem" key={g.name || '-'} data-cat={g.name} data-sortrow={arrange && g.name ? 'c' : undefined}>
                 {g.name && (
                   <h2 class={'remh' + (g.name === 'En retard' ? ' danger' : '')}>
                     {arrange && grip('la catégorie ' + g.name, 'c', dropCat)}
-                    <span>{g.name}</span>{g.open > 0 && <span class="n">{g.open}</span>}
+                    {sortKey === 'cat' ? (
+                      <button type="button" class={'cattog' + (shut ? ' shut' : '')} aria-expanded={shut ? 'false' : 'true'} onClick={() => fold(foldKey(g.name))}>
+                        <Down class="raychev" /><span>{g.name}</span>{g.open > 0 && <span class="n">{g.open}</span>}
+                      </button>
+                    ) : <><span>{g.name}</span>{g.open > 0 && <span class="n">{g.open}</span>}</>}
                     {sortKey === 'cat' && !arrange && (
                       <button type="button" class="catmore" aria-label={'Modifier la catégorie ' + g.name} onClick={() => setCatEdit(g.name)}>•••</button>
                     )}
                   </h2>
                 )}
-                <div class="card">
-                  {g.tasks.map(row)}
-                  {sortKey === 'cat' && !arrange && quick(g.name, g.name ? null : quickRef, g.name ? 'Ajouter à ' + g.name : 'Nouvelle tâche')}
-                </div>
+                {!shut && (
+                  <div class="card">
+                    {g.tasks.map(row)}
+                    {sortKey === 'cat' && !arrange && quick(g.name, g.name ? null : quickRef, g.name ? 'Ajouter à ' + g.name : 'Nouvelle tâche')}
+                  </div>
+                )}
               </section>
-            ))}
+              );
+            })}
             {sortKey === 'cat' ? (
               <button type="button" class="link addcat" onClick={() => setNewCat(true)}>+ Nouvelle catégorie</button>
             ) : (
@@ -333,6 +347,7 @@ export function Tasks({ fabRef, focus, onFocused }) {
               mine.forEach((t) => (withTasks ? trashTask(t) : patchTask(t, { cat: '' })));
               updateList(list, { cats: (list.cats || []).filter((c) => c !== name) });
               setExtraCats(extraCats.filter((c) => c !== name));
+              setFolded(folded.filter((k) => k !== foldKey(name)));
               toast(withTasks ? 'Catégorie supprimée, tâches à la corbeille' : 'Catégorie supprimée');
             }} />
           );
@@ -347,6 +362,7 @@ export function Tasks({ fabRef, focus, onFocused }) {
               const cats = list.cats || [];
               updateList(list, { cats: cats.includes(old) ? [...new Set(cats.map((c) => (c === old ? v : c)))] : [...cats, v] });
               setExtraCats(extraCats.map((c) => (c === old ? v : c)));
+              setFolded(folded.map((k) => (k === foldKey(old) ? foldKey(v) : k)));
             }} />
         )}
         {newCat && (
@@ -368,8 +384,9 @@ export function Tasks({ fabRef, focus, onFocused }) {
   if (desk) {
     return (
       <div class="lcwrap" style={lc}>
-        <DeskHead title={listTitle(list)} sub={subLine} />
-        <div class="three">
+        <DeskHead title={listTitle(list)} sub={subLine}
+          fold={<FoldBtn kind="lists" what="les listes et le tri" shut={sideShut} onClick={() => setSideShut(!sideShut)} />} />
+        <div class={'three' + (sideShut ? ' sideshut' : '')}>
           <div class="pane side3">
             <section class="section" style="gap:4px">
               <h2 class="cap" style="margin-bottom:6px">Listes</h2>

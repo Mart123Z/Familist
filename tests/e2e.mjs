@@ -1000,6 +1000,48 @@ try {
     await a.getByRole('group', { name: 'Trier par' }).getByRole('button', { name: 'Catégorie' }).click();
     await same(byDue, 'le choix est retenu');
     await order.getByRole('button', { name: 'Mon ordre' }).click();
+  }
+
+  step('Tâches : replier les catégories');
+  {
+    const sec = a.locator('.section.rem[data-cat="Travaux"]');
+    const tog = sec.locator('.cattog');
+    await tog.click();
+    assert.equal(await tog.getAttribute('aria-expanded'), 'false');
+    assert.equal(await sec.locator('.task').count(), 0, 'les tâches sont rangées');
+    assert.equal(await tog.locator('.n').textContent(), '4', 'le nombre de tâches reste visible');
+    await a.locator('.task', { hasText: 'Commander les lampes' }).waitFor(); // l'autre catégorie reste ouverte
+    await shot(a, '16-categorie-repliee');
+    // Renommée, elle reste repliée.
+    await a.getByRole('button', { name: 'Modifier la catégorie Travaux' }).click();
+    await a.getByRole('button', { name: 'Renommer' }).click();
+    await a.getByLabel('Nom de la catégorie').fill('Chantier');
+    await a.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+    await a.locator('.section.rem[data-cat="Chantier"] .cattog[aria-expanded="false"]').waitFor();
+    // Le choix survit au rechargement.
+    await a.reload();
+    await a.locator('.section.rem[data-cat="Chantier"] .cattog[aria-expanded="false"]').click();
+    await a.locator('.task', { hasText: 'Poser le parquet' }).waitFor();
+  }
+
+  step('Ordinateur : replier le menu et la colonne des listes');
+  {
+    await a.setViewportSize({ width: 1600, height: 900 });
+    const w = async (q) => (await a.locator(q).boundingBox()).width;
+    const w0 = await w('.detail3'), mid = await w('.mid3');
+    await a.getByRole('button', { name: 'Replier le menu' }).click();
+    const w1 = await w('.detail3');
+    assert.ok(w1 > w0 + 100, 'la fiche prend la place du menu');
+    await a.getByRole('button', { name: 'Replier les listes et le tri' }).click();
+    assert.equal(await a.locator('.side3').isVisible(), false);
+    assert.ok(await w('.detail3') > w1 + 200, 'et celle des listes');
+    assert.ok(Math.abs(await w('.mid3') - mid) < 3, 'la liste des tâches garde sa largeur');
+    await a.reload();
+    await a.getByRole('button', { name: 'Déplier les listes et le tri' }).click();
+    await a.locator('.side3').waitFor();
+    await a.getByRole('button', { name: 'Déplier le menu' }).click();
+    assert.equal(await w('.detail3'), w0);
+    await a.setViewportSize({ width: 390, height: 844 });
     await a.getByRole('navigation').getByRole('button', { name: 'Famille' }).click();
   }
 
